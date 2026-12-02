@@ -11,6 +11,7 @@ import br.edu.upe.sigep.mapper.UsuarioMapper;
 import br.edu.upe.sigep.repository.UsuarioRepository;
 import br.edu.upe.sigep.service.UsuarioService;
 import br.edu.upe.sigep.validation.PoliticaSenha;
+import br.edu.upe.sigep.enums.AcaoAuditoria;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 import static br.edu.upe.sigep.enums.PerfilUsuario.COORDENADOR;
 import static br.edu.upe.sigep.enums.PerfilUsuario.FUNCIONARIO;
@@ -31,11 +34,18 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final UsuarioRepository usuarios;
     private final UsuarioMapper mapper;
     private final PasswordEncoder encoder;
+    private final AuditoriaService auditoriaService;
 
-    public UsuarioServiceImpl(UsuarioRepository usuarios, UsuarioMapper mapper, PasswordEncoder encoder) {
+    public UsuarioServiceImpl(
+            UsuarioRepository usuarios,
+            UsuarioMapper mapper,
+            PasswordEncoder encoder,
+            AuditoriaService auditoriaService) {
+
         this.usuarios = usuarios;
         this.mapper = mapper;
         this.encoder = encoder;
+        this.auditoriaService = auditoriaService;
     }
 
     @Override
@@ -51,49 +61,153 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Override
     @Transactional
-    public UsuarioResponseDTO cadastrarFuncionario(UsuarioCadastroRequestDTO dados, Long coordenadorId) {
-        Usuario coordenador = exigirCoordenador(usuarios.findById(coordenadorId)
-                .orElseThrow(() -> usuarioInexistente(coordenadorId)));
+    public UsuarioResponseDTO cadastrarFuncionario(
+            UsuarioCadastroRequestDTO dados,
+            Long coordenadorId) {
+
+        Usuario coordenador = exigirCoordenador(
+                usuarios.findById(coordenadorId)
+                        .orElseThrow(() ->
+                                usuarioInexistente(coordenadorId))
+        );
+
         Usuario funcionario = new Usuario();
-        preencherIdentificacao(funcionario, dados.nome(), dados.email());
+
+        preencherIdentificacao(
+                funcionario,
+                dados.nome(),
+                dados.email()
+        );
+
         funcionario.setSenhaHash(codificarSenha(dados.senha()));
         funcionario.setPerfil(FUNCIONARIO);
         funcionario.setAtivo(true);
         funcionario.setCriadoPor(coordenador);
-        return mapper.toResponseDTO(salvar(funcionario));
+
+        Usuario salvo = salvar(funcionario);
+
+        auditoriaService.registrar(
+                "usuario",
+                salvo.getId(),
+                AcaoAuditoria.CADASTRO,
+                null,
+                capturarEstado(salvo)
+        );
+
+        return mapper.toResponseDTO(salvo);
     }
 
     @Override
     @Transactional
-    public UsuarioResponseDTO atualizarFuncionario(Long id, UsuarioAtualizacaoRequestDTO dados) {
+    public UsuarioResponseDTO atualizarFuncionario(
+            Long id,
+            UsuarioAtualizacaoRequestDTO dados) {
+
         Usuario funcionario = buscarFuncionarioParaAlteracao(id);
+
+        Map<String, Object> dadosAnteriores =
+                capturarEstado(funcionario);
+
         String emailAnterior = funcionario.getEmail();
-        preencherIdentificacao(funcionario, dados.nome(), dados.email());
+
+        preencherIdentificacao(
+                funcionario,
+                dados.nome(),
+                dados.email()
+        );
+
         if (!emailAnterior.equals(funcionario.getEmail())) {
-            funcionario.setRevisaoCredenciais(funcionario.getRevisaoCredenciais() + 1);
+            funcionario.setRevisaoCredenciais(
+                    funcionario.getRevisaoCredenciais() + 1
+            );
         }
-        return mapper.toResponseDTO(salvar(funcionario));
+
+        Usuario salvo = salvar(funcionario);
+
+        auditoriaService.registrar(
+                "usuario",
+                salvo.getId(),
+                AcaoAuditoria.ATUALIZACAO,
+                dadosAnteriores,
+                capturarEstado(salvo)
+        );
+
+        return mapper.toResponseDTO(salvo);
     }
 
     @Override
     @Transactional
     public void desativarFuncionario(Long id) {
-        buscarFuncionarioParaAlteracao(id).setAtivo(false);
+
+        Usuario funcionario = buscarFuncionarioParaAlteracao(id);
+
+        if (!funcionario.isAtivo()) {
+            return;
+        }
+
+        Map<String, Object> dadosAnteriores =
+                capturarEstado(funcionario);
+
+        funcionario.setAtivo(false);
+
+        auditoriaService.registrar(
+                "usuario",
+                funcionario.getId(),
+                AcaoAuditoria.DESATIVACAO,
+                dadosAnteriores,
+                capturarEstado(funcionario)
+        );
     }
 
     @Override
     @Transactional
-    public UsuarioResponseDTO atualizarCredenciais(Long coordenadorId, CoordenadorCredenciaisRequestDTO dados) {
-        Usuario coordenador = exigirCoordenador(buscarParaAlteracao(coordenadorId));
-        if (dados.senhaAtual() == null || !PoliticaSenha.cabeNoBCrypt(dados.senhaAtual())
-                || !encoder.matches(dados.senhaAtual(), coordenador.getSenhaHash())) {
-            throw new OperacaoNaoPermitidaException("A senha atual está incorreta.");
+    public UsuarioResponseDTO atualizarCredenciais(
+            Long coordenadorId,
+            CoordenadorCredenciaisRequestDTO dados) {
+
+        Usuario coordenador = exigirCoordenador(
+                buscarParaAlteracao(coordenadorId)
+        );
+
+        if (dados.senhaAtual() == null
+                || !PoliticaSenha.cabeNoBCrypt(dados.senhaAtual())
+                || !encoder.matches(
+                dados.senhaAtual(),
+                coordenador.getSenhaHash())) {
+
+            throw new OperacaoNaoPermitidaException(
+                    "A senha atual está incorreta."
+            );
         }
 
-        preencherIdentificacao(coordenador, dados.nome(), dados.email());
-        coordenador.setSenhaHash(codificarSenha(dados.novaSenha()));
-        coordenador.setRevisaoCredenciais(coordenador.getRevisaoCredenciais() + 1);
-        return mapper.toResponseDTO(salvar(coordenador));
+        Map<String, Object> dadosAnteriores =
+                capturarEstado(coordenador);
+
+        preencherIdentificacao(
+                coordenador,
+                dados.nome(),
+                dados.email()
+        );
+
+        coordenador.setSenhaHash(
+                codificarSenha(dados.novaSenha())
+        );
+
+        coordenador.setRevisaoCredenciais(
+                coordenador.getRevisaoCredenciais() + 1
+        );
+
+        Usuario salvo = salvar(coordenador);
+
+        auditoriaService.registrar(
+                "usuario",
+                salvo.getId(),
+                AcaoAuditoria.ALTERACAO_CREDENCIAIS,
+                dadosAnteriores,
+                capturarEstado(salvo)
+        );
+
+        return mapper.toResponseDTO(salvo);
     }
 
     private void preencherIdentificacao(Usuario usuario, String nome, String email) {
@@ -156,5 +270,24 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     private EmailJaCadastradoException emailDuplicado() {
         return new EmailJaCadastradoException("Já existe um usuário cadastrado com esse e-mail.");
+    }
+
+    private Map<String, Object> capturarEstado(Usuario usuario) {
+
+        Map<String, Object> estado = new LinkedHashMap<>();
+
+        estado.put("nome", usuario.getNome());
+        estado.put("email", usuario.getEmail());
+
+        estado.put(
+                "perfil",
+                usuario.getPerfil() != null
+                        ? usuario.getPerfil().name()
+                        : null
+        );
+
+        estado.put("ativo", usuario.isAtivo());
+
+        return estado;
     }
 }
