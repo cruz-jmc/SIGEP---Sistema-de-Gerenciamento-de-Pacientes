@@ -1,0 +1,23 @@
+info:
+  name: Sessao capacidade atingida
+  type: http
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/sessoes"
+  body:
+    type: json
+    data: |-
+      {
+        "planoTratamentoId": 2,
+        "escalaAtendimentoId": 1,
+        "numeroSessao": 1,
+        "dataAgendada": "2026-12-07"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
