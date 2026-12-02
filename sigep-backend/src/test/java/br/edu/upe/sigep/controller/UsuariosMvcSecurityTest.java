@@ -2,12 +2,21 @@ package br.edu.upe.sigep.controller;
 
 import br.edu.upe.sigep.config.PasswordConfig;
 import br.edu.upe.sigep.config.SecurityConfig;
+import br.edu.upe.sigep.dto.request.CotaMensalRequestDTO;
+import br.edu.upe.sigep.dto.request.EscalaAtendimentoRequestDTO;
+import br.edu.upe.sigep.dto.request.RealocacaoRequestDTO;
+import br.edu.upe.sigep.enums.DiaSemana;
+import br.edu.upe.sigep.enums.Grupos;
+import br.edu.upe.sigep.dto.response.CotaMensalResponseDTO;
+import br.edu.upe.sigep.enums.CriterioPriorizacaoRealocacao;
+import br.edu.upe.sigep.service.impl.DataDisponivelRealocacaoService;
 import br.edu.upe.sigep.dto.request.UsuarioCadastroRequestDTO;
 import br.edu.upe.sigep.dto.request.UsuarioAtualizacaoRequestDTO;
 import br.edu.upe.sigep.dto.request.CoordenadorCredenciaisRequestDTO;
 import br.edu.upe.sigep.exception.OperacaoNaoPermitidaException;
 import br.edu.upe.sigep.dto.response.UsuarioResponseDTO;
 import br.edu.upe.sigep.entity.Usuario;
+import br.edu.upe.sigep.entity.Paciente;
 import br.edu.upe.sigep.enums.PerfilUsuario;
 import br.edu.upe.sigep.exception.EmailJaCadastradoException;
 import br.edu.upe.sigep.repository.UsuarioRepository;
@@ -28,6 +37,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -43,6 +54,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Arrays;
+import java.util.stream.Stream;
 
 import static br.edu.upe.sigep.enums.PerfilUsuario.COORDENADOR;
 import static br.edu.upe.sigep.enums.PerfilUsuario.FUNCIONARIO;
@@ -65,7 +78,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         UsuarioController.class, AuthController.class, CsrfController.class,
         PacienteController.class, ProfissionalController.class, EspecialidadeController.class,
         SolicitacaoAgendamentoController.class, PlanoTratamentoController.class, AgendamentoSessaoController.class,
-        EscalaController.class, CotaMensalController.class, AuditoriaController.class
+        EscalaController.class, CotaMensalController.class, AuditoriaController.class,
+        DataDisponivelRealocacaoController.class
 })
 @Import({
         UsuariosMvcSecurityTest.HabilitarSeguranca.class,
@@ -91,6 +105,33 @@ class UsuariosMvcSecurityTest {
     private static final UsuarioResponseDTO FUNCIONARIO_CADASTRADO = new UsuarioResponseDTO(
             8L, "Pessoa Teste", "funcionario@sigep.example", FUNCIONARIO, true, 1L, null
     );
+
+    private static final List<String> CONSULTAS_OPERACIONAIS = List.of(
+            "/api/pacientes/ativos",
+            "/api/profissionais/ativos",
+            "/api/especialidades/ativas",
+            "/api/solicitacoes/pendentes",
+            "/api/solicitacoes/paciente/1",
+            "/api/agendamentos-sessoes/plano/1",
+            "/api/escalas/profissional/1/ativas"
+    );
+
+    private Paciente pacienteDeTeste() {
+
+        Paciente paciente = new Paciente();
+
+        paciente.setId(1L);
+        paciente.setNomeCompleto("Paciente Teste");
+        paciente.setCpf("52998224725");
+        paciente.setDataNascimento(LocalDate.of(1990, 5, 15));
+        paciente.setCartaoSus("123456789012345");
+        paciente.setTelefone("87999999999");
+        paciente.setEndereco("Rua Teste, 100");
+        paciente.setUbsOrigem("UBS Teste");
+        paciente.setAtivo(true);
+
+        return paciente;
+    }
 
     @Autowired
     private MockMvc mvc;
@@ -129,6 +170,9 @@ class UsuariosMvcSecurityTest {
     private CotaMensalService cotaMensalService;
 
     @MockitoBean
+    private DataDisponivelRealocacaoService realocacaoService;
+
+    @MockitoBean
     private AuditoriaService auditoriaService;
 
     @Test
@@ -152,6 +196,194 @@ class UsuariosMvcSecurityTest {
                 .andExpect(jsonPath("$.token").doesNotHaveJsonPath());
 
         verify(usuarioService).cadastrarFuncionario(dadosCadastro(), 1L);
+    }
+
+    private static Stream<Arguments> consultasOperacionais() {
+
+        return Arrays.stream(PerfilUsuario.values())
+                .flatMap(perfil -> CONSULTAS_OPERACIONAIS.stream()
+                        .map(rota -> Arguments.of(perfil, rota)));
+    }
+
+    private static Stream<String> rotasConsultasOperacionais() {
+
+        return CONSULTAS_OPERACIONAIS.stream();
+    }
+
+    private static Stream<Arguments> mutacoesOperacionais() {
+
+        return Stream.of(
+                Arguments.of("Cadastrar paciente",
+                        post("/api/pacientes")),
+
+                Arguments.of("Atualizar profissional",
+                        put("/api/profissionais/1")),
+
+                Arguments.of("Alterar especialidade",
+                        patch("/api/especialidades/1/ativo")),
+
+                Arguments.of("Aprovar solicitação",
+                        patch("/api/solicitacoes/1/aprovar")),
+
+                Arguments.of("Concluir plano de tratamento",
+                        patch("/api/planos-tratamento/1/concluir")),
+
+                Arguments.of("Registrar presença",
+                        patch("/api/agendamentos-sessoes/1/presenca")),
+
+                Arguments.of("Cadastrar escala",
+                        post("/api/escalas")),
+
+                Arguments.of("Cadastrar cota mensal",
+                        post("/api/cotas-mensais")),
+
+                Arguments.of("Executar realocação",
+                        patch("/api/realocacoes/1/realocar"))
+        );
+    }
+
+    private String dadosPaciente() {
+        return """
+            {
+                "nomeCompleto": "Paciente Teste",
+                "cpf": "52998224725",
+                "dataNascimento": "1990-05-15",
+                "cartaoSus": "123456789012345",
+                "telefone": "87999999999",
+                "endereco": "Rua Teste, 100",
+                "ubsOrigem": "UBS Teste"
+            }
+            """;
+    }
+
+    @ParameterizedTest(name = "Anônimo não pode consultar {0}")
+    @MethodSource("rotasConsultasOperacionais")
+    void deveNegarConsultasOperacionaisParaAnonimo(
+            String rota) throws Exception {
+
+        mvc.perform(get(rota))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/login"));
+
+        verifyNoInteractions(
+                pacienteService,
+                profissionalService,
+                especialidadeService,
+                solicitacaoAgendamentoService,
+                agendamentoSessaoService,
+                escalaService
+        );
+    }
+
+    @ParameterizedTest(name = "{0} exige CSRF")
+    @MethodSource("mutacoesOperacionais")
+    void deveNegarMutacoesOperacionaisSemCsrf(
+            String descricao,
+            MockHttpServletRequestBuilder requisicao)
+            throws Exception {
+
+        configurarUsuario(FUNCIONARIO, true);
+
+        var sessao = autenticar();
+
+        mvc.perform(requisicao.session(sessao))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                pacienteService,
+                profissionalService,
+                especialidadeService,
+                solicitacaoAgendamentoService,
+                planoTratamentoService,
+                agendamentoSessaoService,
+                escalaService,
+                cotaMensalService,
+                realocacaoService
+        );
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirCadastroDePaciente(
+            PerfilUsuario perfil) throws Exception {
+
+        configurarUsuario(perfil, true);
+
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+
+        when(pacienteService.cadastrar(any(Paciente.class)))
+                .thenReturn(pacienteDeTeste());
+
+        mvc.perform(post("/api/pacientes")
+                        .session(sessao)
+                        .with(csrf.enviar())
+                        .contentType(APPLICATION_JSON)
+                        .content(dadosPaciente()))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(
+                        "Location", "/api/pacientes/1"))
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.nomeCompleto")
+                        .value("Paciente Teste"));
+
+        verify(pacienteService).cadastrar(any(Paciente.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirAtualizacaoDePaciente(
+            PerfilUsuario perfil) throws Exception {
+
+        configurarUsuario(perfil, true);
+
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+
+        when(pacienteService.atualizar(any(Paciente.class)))
+                .thenReturn(pacienteDeTeste());
+
+        mvc.perform(put("/api/pacientes/1")
+                        .session(sessao)
+                        .with(csrf.enviar())
+                        .contentType(APPLICATION_JSON)
+                        .content(dadosPaciente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+
+        verify(pacienteService).atualizar(any(Paciente.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirReativacaoDePaciente(
+            PerfilUsuario perfil) throws Exception {
+
+        configurarUsuario(perfil, true);
+
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+
+        mvc.perform(patch("/api/pacientes/1/reativar")
+                        .session(sessao)
+                        .with(csrf.enviar()))
+                .andExpect(status().isNoContent());
+
+        verify(pacienteService).reativar(1L);
+    }
+
+    @ParameterizedTest(name = "{0} pode consultar {1}")
+    @MethodSource("consultasOperacionais")
+    void devePermitirConsultasOperacionaisEspecificas(
+            PerfilUsuario perfil,
+            String rota) throws Exception {
+
+        configurarUsuario(perfil, true);
+
+        var sessao = autenticar();
+
+        mvc.perform(get(rota).session(sessao))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -379,9 +611,15 @@ class UsuariosMvcSecurityTest {
                 "/api/solicitacoes", "/api/planos-tratamento", "/api/agendamentos-sessoes", "/api/escalas")) {
             mvc.perform(get(rota).session(sessao)).andExpect(status().isOk());
         }
-        mvc.perform(get("/api/cotas-mensais/disponibilidade").session(sessao)
-                        .param("especialidadeId", "1").param("data", "2026-11-21"))
-                .andExpect(status().isOk());
+
+        for (String rota : List.of("/api/cotas-mensais", "/api/cotas")) {
+            mvc.perform(get(rota).session(sessao))
+                    .andExpect(status().isOk());
+            mvc.perform(get(rota + "/disponibilidade").session(sessao)
+                            .param("especialidadeId", "1")
+                            .param("data", "2026-11-21"))
+                    .andExpect(status().isOk());
+        }
     }
 
     @ParameterizedTest
@@ -393,28 +631,189 @@ class UsuariosMvcSecurityTest {
 
         mvc.perform(delete("/api/pacientes/1").session(sessao).with(csrf.enviar()))
                 .andExpect(status().isNoContent());
-        mvc.perform(patch("/api/cotas-mensais/decrementar").session(sessao).with(csrf.enviar())
-                        .param("especialidadeId", "1").param("data", "2026-11-21"))
-                .andExpect(status().isNoContent());
+
+        for (String rota : List.of("/api/cotas-mensais", "/api/cotas")) {
+            mvc.perform(patch(rota + "/decrementar").session(sessao).with(csrf.enviar())
+                            .param("especialidadeId", "1")
+                            .param("data", "2026-11-21"))
+                    .andExpect(status().isNoContent());
+        }
 
         verify(pacienteService).inativar(1L);
-        verify(cotaMensalService).decrementarCota(1L, LocalDate.of(2026, 11, 21));
+        verify(cotaMensalService, times(2)).decrementarCota(1L, LocalDate.of(2026, 11, 21));
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirBuscarCadastrarEAtualizarCota(PerfilUsuario perfil) throws Exception {
+        configurarUsuario(perfil, true);
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+        String dadosCota = """
+                {
+                  "profissionalId": 1,
+                  "especialidadeId": 2,
+                  "mesReferencia": 11,
+                  "anoReferencia": 2026,
+                  "qtdCotaLimite": 20
+                }
+                """;
+        var cota = new CotaMensalResponseDTO(
+                1L, 1L, "Profissional Teste", 2L, "Especialidade Teste",
+                (short) 11, (short) 2026, 20
+        );
+
+        when(cotaMensalService.buscarPorId(1L)).thenReturn(cota);
+        when(cotaMensalService.cadastrar(any(CotaMensalRequestDTO.class))).thenReturn(cota);
+        when(cotaMensalService.atualizar(eq(1L), any(CotaMensalRequestDTO.class))).thenReturn(cota);
+
+        for (String rota : List.of("/api/cotas-mensais", "/api/cotas")) {
+            mvc.perform(get(rota + "/1").session(sessao))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(1));
+
+            mvc.perform(post(rota).session(sessao).with(csrf.enviar())
+                            .contentType(APPLICATION_JSON).content(dadosCota))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value(1));
+
+            mvc.perform(put(rota + "/1").session(sessao).with(csrf.enviar())
+                            .contentType(APPLICATION_JSON).content(dadosCota))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(1));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirInativarEscalaComCsrf(PerfilUsuario perfil) throws Exception {
+        configurarUsuario(perfil, true);
+
+        mvc.perform(delete("/api/escalas/1").session(autenticar()).with(obterCsrf().enviar()))
+                .andExpect(status().isNoContent());
+
+        verify(escalaService).inativar(1L);
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirConsultasDeRealocacao(PerfilUsuario perfil) throws Exception {
+        configurarUsuario(perfil, true);
+        var sessao = autenticar();
+        var criterio = CriterioPriorizacaoRealocacao.DATA_MAIS_PROXIMA;
+        when(realocacaoService.listarDisponiveis(criterio)).thenReturn(List.of());
+        when(realocacaoService.sugerirMelhorVaga(criterio)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/realocacoes/disponiveis").session(sessao))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/realocacoes/sugerir").session(sessao))
+                .andExpect(status().isNoContent());
+
+        verify(realocacaoService).listarDisponiveis(criterio);
+        verify(realocacaoService).sugerirMelhorVaga(criterio);
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirAtualizarEscalaComCsrf(PerfilUsuario perfil) throws Exception {
+        configurarUsuario(perfil, true);
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+        String dadosEscala = """
+                {
+                  "grupo": "%s",
+                  "diaSemana": "%s",
+                  "vigenciaInicio": "2026-11-01",
+                  "vigenciaFim": "2026-11-30",
+                  "pacientesPorTurno": 10,
+                  "profissionalId": 1,
+                  "especialidadeId": 2
+                }
+                """.formatted(Grupos.values()[0].name(), DiaSemana.values()[0].name());
+
+        mvc.perform(put("/api/escalas/1").session(sessao).with(csrf.enviar())
+                        .contentType(APPLICATION_JSON).content(dadosEscala))
+                .andExpect(status().isOk());
+
+        verify(escalaService).atualizar(eq(1L), any(EscalaAtendimentoRequestDTO.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void devePermitirRealocarComCsrf(PerfilUsuario perfil) throws Exception {
+        configurarUsuario(perfil, true);
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+
+        mvc.perform(patch("/api/realocacoes/1/realocar").session(sessao).with(csrf.enviar())
+                        .contentType(APPLICATION_JSON).content("""
+                                {"agendamentoDestinoId": 2}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(realocacaoService).realocar(eq(1L), any(RealocacaoRequestDTO.class));
     }
 
     @Test
-    void deveRestringirAuditoriaAoCoordenador() throws Exception {
-        configurarUsuario(COORDENADOR, true);
-        mvc.perform(get("/api/auditorias/cronologica").session(autenticar()))
-                .andExpect(status().isOk());
-        verify(auditoriaService).listarCronologicamente();
-        clearInvocations(auditoriaService);
+    void deveExigirSessaoParaAtualizarEscalaERealocar() throws Exception {
+        var csrf = obterCsrf();
 
+        mvc.perform(put("/api/escalas/1").with(csrf.enviar()))
+                .andExpect(redirectedUrl("/login"));
+        mvc.perform(patch("/api/realocacoes/1/realocar").with(csrf.enviar()))
+                .andExpect(redirectedUrl("/login"));
+
+        verifyNoInteractions(escalaService, realocacaoService);
+    }
+
+    @Test
+    void deveExigirCsrfParaAtualizarEscalaERealocar() throws Exception {
         configurarUsuario(FUNCIONARIO, true);
         var sessao = autenticar();
-        mvc.perform(get("/api/auditorias/cronologica").session(sessao))
+
+        mvc.perform(put("/api/escalas/1").session(sessao))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/auditorias").session(sessao).with(obterCsrf().enviar()))
+        mvc.perform(patch("/api/realocacoes/1/realocar").session(sessao))
                 .andExpect(status().isForbidden());
+
+        verifyNoInteractions(escalaService, realocacaoService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/auditorias/usuario/1",
+            "/api/auditorias/tabela/usuario",
+            "/api/auditorias/registro/1",
+            "/api/auditorias/cronologica"
+    })
+    void devePermitirConsultasDeAuditoriaAoCoordenador(
+            String rota) throws Exception {
+
+        configurarUsuario(COORDENADOR, true);
+
+        var sessao = autenticar();
+
+        mvc.perform(get(rota).session(sessao))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/auditorias/usuario/1",
+            "/api/auditorias/tabela/usuario",
+            "/api/auditorias/registro/1",
+            "/api/auditorias/cronologica"
+    })
+    void deveNegarConsultasDeAuditoriaAoFuncionario(
+            String rota) throws Exception {
+
+        configurarUsuario(FUNCIONARIO, true);
+
+        var sessao = autenticar();
+
+        mvc.perform(get(rota).session(sessao))
+                .andExpect(status().isForbidden());
+
         verifyNoInteractions(auditoriaService);
     }
 
@@ -423,6 +822,8 @@ class UsuariosMvcSecurityTest {
         mvc.perform(get("/api/pacientes")).andExpect(redirectedUrl("/login"));
         mvc.perform(delete("/api/pacientes/1").with(obterCsrf().enviar()))
                 .andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/api/cotas")).andExpect(redirectedUrl("/login"));
+        verifyNoInteractions(cotaMensalService);
         verifyNoInteractions(pacienteService);
     }
 
@@ -437,6 +838,11 @@ class UsuariosMvcSecurityTest {
         mvc.perform(delete("/api/pacientes/1").session(sessao)
                         .cookie(csrf.cookie()).header(csrf.cabecalho(), obterCsrf().token()))
                 .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/cotas/decrementar").session(sessao)
+                        .param("especialidadeId", "1")
+                        .param("data", "2026-11-21"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(cotaMensalService);
         verifyNoInteractions(pacienteService);
     }
 
@@ -448,6 +854,9 @@ class UsuariosMvcSecurityTest {
         mvc.perform(get("/api/pacientes/exportar").session(sessao)).andExpect(status().isForbidden());
         mvc.perform(delete("/api/pacientes").session(sessao).with(obterCsrf().enviar()))
                 .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/cotas/1").session(sessao).with(obterCsrf().enviar()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(cotaMensalService);
         verifyNoInteractions(pacienteService);
     }
 
@@ -536,6 +945,52 @@ class UsuariosMvcSecurityTest {
         mvc.perform(get(ME).session(outraSessao))
                 .andExpect(redirectedUrl("/login"));
         assertTrue(outraSessao.isInvalid());
+    }
+
+    @Test
+    void deveNegarRotasEMetodosNaoAutorizadosDeUsuarios()
+            throws Exception {
+
+        configurarUsuario(COORDENADOR, true);
+
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+
+        mvc.perform(get(USUARIOS + "/exportar")
+                        .session(sessao))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(patch(USUARIOS + "/8")
+                        .session(sessao)
+                        .with(csrf.enviar()))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(delete(USUARIOS)
+                        .session(sessao)
+                        .with(csrf.enviar()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(usuarioService);
+    }
+
+    @ParameterizedTest
+    @EnumSource(PerfilUsuario.class)
+    void deveNegarCriacaoManualDeAuditoria(
+            PerfilUsuario perfil) throws Exception {
+
+        configurarUsuario(perfil, true);
+
+        var sessao = autenticar();
+        var csrf = obterCsrf();
+
+        mvc.perform(post("/api/auditorias")
+                        .session(sessao)
+                        .with(csrf.enviar())
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test

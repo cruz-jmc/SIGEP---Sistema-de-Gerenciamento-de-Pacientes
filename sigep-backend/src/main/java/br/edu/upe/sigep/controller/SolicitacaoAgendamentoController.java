@@ -60,18 +60,16 @@ public class SolicitacaoAgendamentoController {
 
     @PatchMapping("/{id}/aprovar")
     public ResponseEntity<SolicitacaoAgendamentoResponseDTO> aprovar(
-            @PathVariable Long id,
-            @RequestParam Long revisorId) {
+            @PathVariable Long id) {
         return ResponseEntity.ok(
-                solicitacaoService.aprovarSolicitacao(id, revisorId));
+                solicitacaoService.aprovarSolicitacao(id));
     }
 
     @PatchMapping("/{id}/rejeitar")
     public ResponseEntity<SolicitacaoAgendamentoResponseDTO> rejeitar(
             @PathVariable Long id,
-            @RequestParam Long revisorId,
             @RequestBody String motivo) {
         return ResponseEntity.ok(
-                solicitacaoService.rejeitarSolicitacao(id, revisorId, motivo));
+                solicitacaoService.rejeitarSolicitacao(id, motivo));
     }
 }

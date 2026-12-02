@@ -1,9 +1,8 @@
 package br.edu.upe.sigep.service.impl;
 
 import br.edu.upe.sigep.entity.Paciente;
-import br.edu.upe.sigep.entity.Usuario;
+import br.edu.upe.sigep.service.UsuarioAutenticadoResolver;
 import br.edu.upe.sigep.repository.PacienteRepository;
-import br.edu.upe.sigep.repository.UsuarioRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,7 +16,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class PacienteService {
     private final PacienteRepository pacienteRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final UsuarioAutenticadoResolver usuarioAutenticadoResolver;
 
     @Transactional
     public Paciente cadastrar(Paciente paciente) {
@@ -26,7 +25,7 @@ public class PacienteService {
         if (pacienteRepository.existsByCpf(paciente.getCpf())) throw new IllegalArgumentException("CPF já cadastrado.");
         if (pacienteRepository.existsByCartaoSus(paciente.getCartaoSus())) throw new IllegalArgumentException("Cartão SUS já cadastrado.");
         paciente.setAtivo(true);
-        paciente.setCadastradoPor(resolverCadastrador(paciente.getCadastradoPor()));
+        paciente.setCadastradoPor(usuarioAutenticadoResolver.resolver());
         return pacienteRepository.save(paciente);
     }
 
@@ -68,6 +67,12 @@ public class PacienteService {
     public void reativar(Long id) {
         Paciente paciente = pacienteRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Paciente não encontrado"));
+        if (pacienteRepository.existsByCpfAndIdNot(paciente.getCpf(), id)) {
+            throw new IllegalArgumentException("CPF já cadastrado para outro paciente.");
+        }
+        if (pacienteRepository.existsByCartaoSusAndIdNot(paciente.getCartaoSus(), id)) {
+            throw new IllegalArgumentException("Cartão SUS já cadastrado para outro paciente.");
+        }
         paciente.setAtivo(true);
         pacienteRepository.save(paciente);
     }
@@ -85,13 +90,6 @@ public class PacienteService {
         validarTamanho(p.getEndereco(), 300, "Endereco");
         validarTamanho(p.getUbsOrigem(), 200, "UbsOrigem");
     }
-    private Usuario resolverCadastrador(Usuario informado) {
-        if (informado == null) return null;
-        if (informado.getId() == null) throw new IllegalArgumentException("Informe o ID do usuário cadastrador.");
-        return usuarioRepository.findById(informado.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Usuário cadastrador não encontrado."));
-    }
-
     private void validarTamanho(String valor, int limite, String campo) {
         if (valor.length() > limite) throw new IllegalArgumentException(campo + " excede o limite de " + limite + " caracteres.");
     }
