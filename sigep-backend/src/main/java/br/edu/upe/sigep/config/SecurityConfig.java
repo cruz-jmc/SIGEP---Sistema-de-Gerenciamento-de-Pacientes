@@ -69,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auditorias").denyAll()
                         .requestMatchers(HttpMethod.GET,
+                                "/api/notificacoes",
                                 "/api/pacientes",
                                 "/api/pacientes/{id:[+-]?[0-9]+}",
                                 "/api/pacientes/ativos",
@@ -124,6 +125,7 @@ public class SecurityConfig {
                                 "/api/escalas/{escalaId:[+-]?[0-9]+}",
                                 "/api/cotas/{id:[+-]?[0-9]+}").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.PATCH,
+                                "/api/notificacoes/{id:[+-]?[0-9]+}/lida",
                                 "/api/pacientes/{id:[+-]?[0-9]+}/reativar",
                                 "/api/profissionais/{id:[+-]?[0-9]+}/ativo",
                                 "/api/especialidades/{id:[+-]?[0-9]+}/ativo",
