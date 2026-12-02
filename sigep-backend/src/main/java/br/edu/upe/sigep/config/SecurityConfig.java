@@ -78,14 +78,19 @@ public class SecurityConfig {
                                 "/api/escalas",
                                 "/api/escalas/profissional/{profissionalId:[+-]?[0-9]+}/ativas",
                                 "/api/escalas/{escalaId:[+-]?[0-9]+}",
-                                "/api/cotas-mensais/disponibilidade").hasAnyRole("COORDENADOR", "FUNCIONARIO")
+                                "/api/cotas-mensais",
+                                "/api/cotas-mensais/{id:[+-]?[0-9]+}",
+                                "/api/cotas-mensais/disponibilidade",
+                                "/api/realocacoes/disponiveis",
+                                "/api/realocacoes/sugerir").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/pacientes",
                                 "/api/profissionais",
                                 "/api/especialidades",
                                 "/api/solicitacoes",
                                 "/api/agendamentos-sessoes",
-                                "/api/escalas").hasAnyRole("COORDENADOR", "FUNCIONARIO")
+                                "/api/escalas",
+                                "/api/cotas-mensais").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/pacientes/{id:[+-]?[0-9]+}",
                                 "/api/profissionais/{id:[+-]?[0-9]+}",
@@ -100,7 +105,8 @@ public class SecurityConfig {
                                 "/api/planos-tratamento/{id:[+-]?[0-9]+}/cancelar",
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}/presenca",
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}/cancelar",
-                                "/api/cotas-mensais/decrementar").hasAnyRole("COORDENADOR", "FUNCIONARIO")
+                                "/api/cotas-mensais/decrementar",
+                                "/api/realocacoes/{id:[+-]?[0-9]+}/realocar").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/pacientes/{id:[+-]?[0-9]+}",
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}").hasAnyRole("COORDENADOR", "FUNCIONARIO")
