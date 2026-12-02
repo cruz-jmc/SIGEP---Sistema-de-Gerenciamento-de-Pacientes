@@ -7,6 +7,7 @@ import br.edu.upe.sigep.dto.response.AgendamentoSessaoResponseDTO;
 import br.edu.upe.sigep.entity.AgendamentoSessao;
 import br.edu.upe.sigep.enums.StatusPresenca;
 import br.edu.upe.sigep.enums.StatusSessao;
+import br.edu.upe.sigep.event.SessaoConcluidaEvent;
 import br.edu.upe.sigep.mapper.AgendamentoSessaoMapper;
 import br.edu.upe.sigep.repository.AgendamentoSessaoRepository;
 import br.edu.upe.sigep.repository.EscalaAtendimentoRepository;
@@ -16,7 +17,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
-import br.edu.upe.sigep.event.SessaoConcluidaEvent;
 import br.edu.upe.sigep.service.UsuarioAutenticadoResolver;
 
 import java.time.LocalDateTime;
@@ -27,6 +27,8 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class AgendamentoSessaoService {
+
+    private static final long LIMIAR_ALERTA = 8;
 
     private final AgendamentoSessaoRepository agendamentoSessaoRepository;
     private final PlanoTratamentoRepository planoTratamentoRepository;
@@ -101,7 +103,7 @@ public class AgendamentoSessaoService {
     @Transactional
     public AgendamentoSessaoResponseDTO registrarPresenca(Long id, StatusPresenca status) {
         var usuario = usuarioAutenticadoResolver.resolver();
-        AgendamentoSessao agendamento = agendamentoSessaoRepository.findByIdForUpdate(id)
+        AgendamentoSessao agendamento = bloquearPlanoESessao(id)
                 .orElseThrow(() -> new RuntimeException("Agendamento não encontrado com o ID: " + id));
 
         if (agendamento.getStatus() != StatusSessao.AGENDADA) {
@@ -118,10 +120,11 @@ public class AgendamentoSessaoService {
         agendamento.setPresencaRegistradaEm(LocalDateTime.now());
 
         AgendamentoSessao salvo = agendamentoSessaoRepository.save(agendamento);
+        Long planoId = salvo.getPlanoTratamento().getId();
         if (status == StatusPresenca.COMPARECEU
-                && agendamentoSessaoRepository.countByPlanoTratamentoIdAndStatusPresenca(
-                agendamento.getPlanoTratamento().getId(), StatusPresenca.COMPARECEU) == 8) {
-            eventPublisher.publishEvent(new SessaoConcluidaEvent(salvo));
+                && agendamentoSessaoRepository.countByPlanoTratamentoIdAndStatusPresencaAndStatus(
+                        planoId, StatusPresenca.COMPARECEU, StatusSessao.AGENDADA) == LIMIAR_ALERTA) {
+            eventPublisher.publishEvent(new SessaoConcluidaEvent(planoId, salvo.getId()));
         }
         return mapper.toResponseDTO(salvo);
     }
@@ -132,7 +135,7 @@ public class AgendamentoSessaoService {
             throw new IllegalArgumentException("O motivo do cancelamento é obrigatório.");
         }
 
-        AgendamentoSessao agendamento = agendamentoSessaoRepository.findByIdForUpdate(id)
+        AgendamentoSessao agendamento = bloquearPlanoESessao(id)
                 .orElseThrow(() -> new RuntimeException("Agendamento não encontrado com o ID: " + id));
 
         if (agendamento.getStatus() != StatusSessao.AGENDADA) {
@@ -153,6 +156,13 @@ public class AgendamentoSessaoService {
 
     @Transactional
     public void deletarPorId(Long id) {
-        agendamentoSessaoRepository.deleteById(id);
+        bloquearPlanoESessao(id).ifPresent(agendamentoSessaoRepository::delete);
+    }
+
+    private Optional<AgendamentoSessao> bloquearPlanoESessao(Long id) {
+        // A leitura escalar evita carregar uma versão da sessão antes dos locks.
+        return agendamentoSessaoRepository.buscarPlanoId(id)
+                .flatMap(planoTratamentoRepository::bloquearParaContagemDeComparecimentos)
+                .flatMap(planoId -> agendamentoSessaoRepository.findByIdForUpdate(id));
     }
 }

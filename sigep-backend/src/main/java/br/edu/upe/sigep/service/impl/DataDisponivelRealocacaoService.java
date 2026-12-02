@@ -11,6 +11,7 @@ import br.edu.upe.sigep.chain.agendamento.ValidadorAgendamentoChain;
 import br.edu.upe.sigep.enums.CriterioPriorizacaoRealocacao;
 import br.edu.upe.sigep.enums.StatusDataDisponivel;
 import br.edu.upe.sigep.enums.StatusSessao;
+import br.edu.upe.sigep.event.VagaDisponibilizadaEvent;
 import br.edu.upe.sigep.mapper.DataDisponivelRealocacaoMapper;
 import br.edu.upe.sigep.repository.AgendamentoSessaoRepository;
 import br.edu.upe.sigep.repository.DataDisponivelRealocacaoRepository;
@@ -18,6 +19,7 @@ import br.edu.upe.sigep.repository.UsuarioRepository;
 import br.edu.upe.sigep.strategy.realocacao.PriorizacaoRealocacaoContext;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -39,13 +41,11 @@ public class DataDisponivelRealocacaoService {
     private final PriorizacaoRealocacaoContext priorizacaoContext;
     private final CotaMensalService cotaMensalService;
     private final ValidadorAgendamentoChain validadorAgendamentoChain;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public DataDisponivelRealocacaoResponseDTO disponibilizarVaga(Long agendamentoOrigemId) {
-        AgendamentoSessao sessaoCancelada = agendamentoSessaoRepository.findById(agendamentoOrigemId)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Sessão de origem não encontrada com ID: " + agendamentoOrigemId));
-        return disponibilizarVaga(sessaoCancelada);
+        return criarDisponibilidade(agendamentoOrigemId);
     }
 
     @Transactional
@@ -53,6 +53,14 @@ public class DataDisponivelRealocacaoService {
         if (sessaoCancelada == null || sessaoCancelada.getId() == null) {
             throw new IllegalArgumentException("A sessão cancelada deve estar persistida para liberar vaga.");
         }
+
+        return criarDisponibilidade(sessaoCancelada.getId());
+    }
+
+    private DataDisponivelRealocacaoResponseDTO criarDisponibilidade(Long agendamentoOrigemId) {
+        AgendamentoSessao sessaoCancelada = agendamentoSessaoRepository.findByIdForUpdate(agendamentoOrigemId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Sessão de origem não encontrada com ID: " + agendamentoOrigemId));
 
         if (sessaoCancelada.getStatus() == StatusSessao.AGENDADA && sessaoCancelada.getCanceladoEm() == null) {
             throw new IllegalStateException("Apenas sessões canceladas podem disponibilizar vaga para realocação.");
@@ -73,7 +81,12 @@ public class DataDisponivelRealocacaoService {
         disponibilidade.setAgendamentoOrigem(sessaoCancelada);
         disponibilidade.setCadastradoPor(usuarioLogado);
 
-        return mapper.toResponseDTO(realocacaoRepository.save(disponibilidade));
+        DataDisponivelRealocacao salva = realocacaoRepository.save(disponibilidade);
+        if (!salva.getDataDisponivel().isBefore(LocalDate.now())) {
+            eventPublisher.publishEvent(new VagaDisponibilizadaEvent(
+                    salva.getId(), salva.getEscalaAtendimento().getId(), salva.getDataDisponivel()));
+        }
+        return mapper.toResponseDTO(salva);
     }
 
     @Transactional(readOnly = true)
@@ -97,6 +110,8 @@ public class DataDisponivelRealocacaoService {
 
     @Transactional
     public DataDisponivelRealocacaoResponseDTO realocar(Long realocacaoId, RealocacaoRequestDTO dto) {
+        // Trava a sessão antes de uma disponibilidade que a exclusão da sessão pode referenciar.
+        var destino = agendamentoSessaoRepository.findByIdForUpdate(dto.getAgendamentoDestinoId());
         DataDisponivelRealocacao disponibilidade = realocacaoRepository.buscarPorIdComLock(realocacaoId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Disponibilidade de realocação não encontrada com ID: " + realocacaoId));
@@ -106,7 +121,7 @@ public class DataDisponivelRealocacaoService {
                     "Esta vaga não está disponível para realocação (status atual: " + disponibilidade.getStatus() + ").");
         }
 
-        AgendamentoSessao agendamentoDestino = agendamentoSessaoRepository.findByIdForUpdate(dto.getAgendamentoDestinoId())
+        AgendamentoSessao agendamentoDestino = destino
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Agendamento de destino não encontrado com ID: " + dto.getAgendamentoDestinoId()));
 

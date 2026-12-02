@@ -11,10 +11,13 @@ import br.edu.upe.sigep.repository.PlanoTratamentoRepository;
 import br.edu.upe.sigep.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 @Service
@@ -27,6 +30,21 @@ public class NotificacaoUsuarioService {
 
     @Transactional
     public void criar(Long destinatarioId, TipoNotificacao tipo, String mensagem, Long planoId) {
+        persistirNotificacao(destinatarioId, tipo, mensagem, planoId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void distribuirPorOcorrencia(TipoNotificacao tipo, Long chaveOcorrencia,
+                                       Collection<Long> destinatarios, String mensagem, Long planoId) {
+        if (notificacoes.registrarOcorrencia(tipo.name(), chaveOcorrencia) == 0) {
+            return;
+        }
+        for (Long destinatarioId : new LinkedHashSet<>(destinatarios)) {
+            persistirNotificacao(destinatarioId, tipo, mensagem, planoId);
+        }
+    }
+
+    private void persistirNotificacao(Long destinatarioId, TipoNotificacao tipo, String mensagem, Long planoId) {
         if (destinatarioId == null) {
             throw new IllegalArgumentException("O destinatário é obrigatório.");
         }

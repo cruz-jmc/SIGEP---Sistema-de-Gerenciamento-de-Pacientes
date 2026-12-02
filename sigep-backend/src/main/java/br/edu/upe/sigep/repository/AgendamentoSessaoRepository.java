@@ -2,6 +2,7 @@ package br.edu.upe.sigep.repository;
 
 import br.edu.upe.sigep.entity.AgendamentoSessao;
 import br.edu.upe.sigep.enums.StatusPresenca;
+import br.edu.upe.sigep.enums.StatusSessao;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import jakarta.persistence.LockModeType;
@@ -16,6 +17,11 @@ import java.util.List;
 public interface AgendamentoSessaoRepository extends JpaRepository<AgendamentoSessao, Long> {
     List<AgendamentoSessao> findByPlanoTratamentoIdOrderByNumeroSessaoAsc(Long planoId);
     long countByPlanoTratamentoIdAndStatusPresenca(Long planoId, StatusPresenca statusPresenca);
+    long countByPlanoTratamentoIdAndStatusPresencaAndStatus(
+            Long planoId, StatusPresenca statusPresenca, StatusSessao status);
+
+    @Query("select a.planoTratamento.id from AgendamentoSessao a where a.id = :id")
+    java.util.Optional<Long> buscarPlanoId(@Param("id") Long id);
 
     long countByEscalaAtendimentoIdAndDataAgendadaAndCanceladoEmIsNull(Long escalaAtendimentoId, LocalDate dataAgendada);
     boolean existsByPlanoTratamentoIdAndDataAgendadaAndCanceladoEmIsNull(Long planoTratamentoId, LocalDate dataAgendada);
