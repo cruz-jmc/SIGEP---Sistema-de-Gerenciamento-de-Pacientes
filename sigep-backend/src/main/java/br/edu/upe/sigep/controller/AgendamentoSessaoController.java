@@ -55,7 +55,7 @@ public class AgendamentoSessaoController {
             @PathVariable Long id,
             @RequestBody RegistrarPresencaRequest request) {
         return ResponseEntity.ok(
-                agendamentoSessaoService.registrarPresenca(id, request.status(), request.usuarioId()));
+                agendamentoSessaoService.registrarPresenca(id, request.status()));
     }
 
     @PatchMapping("/{id}/cancelar")
@@ -72,9 +72,7 @@ public class AgendamentoSessaoController {
         return ResponseEntity.noContent().build();
     }
 
-    public record RegistrarPresencaRequest(
-            StatusPresenca status,
-            Long usuarioId) {
+    public record RegistrarPresencaRequest(StatusPresenca status) {
     }
 
     public record CancelarSessaoRequest(String motivo) {
