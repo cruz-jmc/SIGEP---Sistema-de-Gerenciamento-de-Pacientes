@@ -13,6 +13,14 @@ import java.util.Optional;
 
 @Repository
 public interface NotificacaoUsuarioRepository extends JpaRepository<NotificacaoUsuario, Long> {
+    @Modifying
+    @Query(value = """
+            insert into ocorrencia_notificacao (tipo_notificacao, chave_ocorrencia)
+            values (:tipo, :chave)
+            on conflict (tipo_notificacao, chave_ocorrencia) do nothing
+            """, nativeQuery = true)
+    int registrarOcorrencia(@Param("tipo") String tipo, @Param("chave") Long chave);
+
     List<NotificacaoUsuario> findByDestinatarioIdOrderByCriadaEmDescIdDesc(Long destinatarioId);
 
     List<NotificacaoUsuario> findByDestinatarioIdAndLidaFalse(Long destinatarioId);

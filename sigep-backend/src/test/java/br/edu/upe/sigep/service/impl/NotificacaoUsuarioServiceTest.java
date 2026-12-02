@@ -55,6 +55,29 @@ class NotificacaoUsuarioServiceTest {
     private NotificacaoUsuarioService service;
 
     @Test
+    void distribuiUmaVezPorDestinatarioDaOcorrencia() {
+        when(notificacoes.registrarOcorrencia(DATAS_DISPONIVEIS.name(), 90L)).thenReturn(1);
+        when(usuarios.findById(DESTINATARIO_ID)).thenReturn(Optional.of(destinatario()));
+
+        service.distribuirPorOcorrencia(DATAS_DISPONIVEIS, 90L,
+                List.of(DESTINATARIO_ID, DESTINATARIO_ID), MENSAGEM, null);
+
+        var ordem = inOrder(notificacoes, usuarios);
+        ordem.verify(notificacoes).registrarOcorrencia(DATAS_DISPONIVEIS.name(), 90L);
+        ordem.verify(usuarios).findById(DESTINATARIO_ID);
+        ordem.verify(notificacoes).save(any(NotificacaoUsuario.class));
+        ordem.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void encerraDistribuicaoDeOcorrenciaJaRegistrada() {
+        service.distribuirPorOcorrencia(DATAS_DISPONIVEIS, 90L, List.of(DESTINATARIO_ID), MENSAGEM, null);
+
+        verify(notificacoes).registrarOcorrencia(DATAS_DISPONIVEIS.name(), 90L);
+        verifyNoInteractions(usuarios, planos);
+    }
+
+    @Test
     void criaSemPlanoNemAutenticacaoComEstadoInicialDeLeitura() {
         var destinatario = destinatario();
         when(usuarios.findById(DESTINATARIO_ID)).thenReturn(Optional.of(destinatario));
