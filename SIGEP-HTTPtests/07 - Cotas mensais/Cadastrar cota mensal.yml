@@ -6,6 +6,9 @@ info:
 http:
   method: POST
   url: "{{baseUrl}}/api/cotas-mensais"
+  headers:
+    - name: X-XSRF-TOKEN
+      value: "{{csrfToken}}"
   body:
     type: json
     data: |-
@@ -14,7 +17,7 @@ http:
         "especialidadeId": 1,
         "mesReferencia": 12,
         "anoReferencia": 2026,
-        "qtdCotaLimite": 3
+        "qtdCotaLimite": 2
       }
   auth: inherit
 

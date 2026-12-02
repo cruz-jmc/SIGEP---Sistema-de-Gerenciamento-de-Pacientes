@@ -4,7 +4,10 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/sessoes"
+  url: "{{baseUrl}}/api/agendamentos-sessoes"
+  headers:
+    - name: X-XSRF-TOKEN
+      value: "{{csrfToken}}"
   body:
     type: json
     data: |-

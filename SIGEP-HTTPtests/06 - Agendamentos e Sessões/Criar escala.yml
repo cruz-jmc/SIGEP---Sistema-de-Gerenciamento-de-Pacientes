@@ -6,6 +6,9 @@ info:
 http:
   method: POST
   url: "{{baseUrl}}/api/escalas"
+  headers:
+    - name: X-XSRF-TOKEN
+      value: "{{csrfToken}}"
   body:
     type: json
     data: |-
