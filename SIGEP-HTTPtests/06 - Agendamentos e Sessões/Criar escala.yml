@@ -1,10 +1,23 @@
 info:
   name: Criar escala
   type: http
+  seq: 1
 
 http:
   method: POST
-  url: http://localhost:8080/api/escalas
+  url: "{{baseUrl}}/api/escalas"
+  body:
+    type: json
+    data: |-
+      {
+        "grupo": "GRUPO_A",
+        "diaSemana": "SEGUNDA",
+        "vigenciaInicio": "2026-11-01",
+        "vigenciaFim": "2026-12-31",
+        "pacientesPorTurno": 2,
+        "profissionalId": 1,
+        "especialidadeId": 1
+      }
   auth: inherit
 
 settings:

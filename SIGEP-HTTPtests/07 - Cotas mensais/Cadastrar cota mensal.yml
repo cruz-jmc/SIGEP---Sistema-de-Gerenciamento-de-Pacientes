@@ -1,0 +1,25 @@
+info:
+  name: Cadastrar cota mensal
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/cotas-mensais"
+  body:
+    type: json
+    data: |-
+      {
+        "profissionalId": 1,
+        "especialidadeId": 1,
+        "mesReferencia": 12,
+        "anoReferencia": 2026,
+        "qtdCotaLimite": 3
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
