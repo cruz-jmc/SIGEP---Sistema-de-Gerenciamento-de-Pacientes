@@ -15,8 +15,12 @@ import br.edu.upe.sigep.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
+import br.edu.upe.sigep.event.SessaoConcluidaEvent;
+import br.edu.upe.sigep.service.UsuarioAutenticadoResolver;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,9 +35,15 @@ public class AgendamentoSessaoService {
     private final AgendamentoSessaoMapper mapper;
     private final ValidadorAgendamentoChain validadorAgendamentoChain;
     private final CotaMensalService cotaMensalService;
+    private final DataDisponivelRealocacaoService dataDisponivelRealocacaoService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final UsuarioAutenticadoResolver usuarioAutenticadoResolver;
 
     @Transactional
     public AgendamentoSessaoResponseDTO salvar(AgendamentoSessaoRequestDTO dto) {
+        if (dto.dataAgendada().isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("A data agendada não pode estar no passado.");
+        }
         var plano = planoTratamentoRepository.findById(dto.planoTratamentoId())
                 .orElseThrow(() -> new RuntimeException("Plano de tratamento não encontrado com ID: " + dto.planoTratamentoId()));
 
@@ -89,22 +99,31 @@ public class AgendamentoSessaoService {
     }
 
     @Transactional
-    public AgendamentoSessaoResponseDTO registrarPresenca(Long id, StatusPresenca status, Long usuarioId) {
-        if (usuarioId == null) {
-            throw new IllegalArgumentException("O ID do usuário que registrou a presença é obrigatório.");
-        }
-
-        AgendamentoSessao agendamento = agendamentoSessaoRepository.findById(id)
+    public AgendamentoSessaoResponseDTO registrarPresenca(Long id, StatusPresenca status) {
+        var usuario = usuarioAutenticadoResolver.resolver();
+        AgendamentoSessao agendamento = agendamentoSessaoRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Agendamento não encontrado com o ID: " + id));
 
-        var usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado com o ID: " + usuarioId));
-
+        if (agendamento.getStatus() != StatusSessao.AGENDADA) {
+            throw new IllegalStateException("Não é possível registrar presença em sessão cancelada.");
+        }
+        if (agendamento.getStatusPresenca() != StatusPresenca.PENDENTE) {
+            throw new IllegalStateException("A presença desta sessão já foi registrada.");
+        }
+        if (status == null || status == StatusPresenca.PENDENTE) {
+            throw new IllegalArgumentException("Informe um status final de presença.");
+        }
         agendamento.setStatusPresenca(status);
         agendamento.setPresencaRegistradaPor(usuario);
         agendamento.setPresencaRegistradaEm(LocalDateTime.now());
 
-        return mapper.toResponseDTO(agendamentoSessaoRepository.save(agendamento));
+        AgendamentoSessao salvo = agendamentoSessaoRepository.save(agendamento);
+        if (status == StatusPresenca.COMPARECEU
+                && agendamentoSessaoRepository.countByPlanoTratamentoIdAndStatusPresenca(
+                agendamento.getPlanoTratamento().getId(), StatusPresenca.COMPARECEU) == 8) {
+            eventPublisher.publishEvent(new SessaoConcluidaEvent(salvo));
+        }
+        return mapper.toResponseDTO(salvo);
     }
 
     @Transactional
@@ -113,14 +132,23 @@ public class AgendamentoSessaoService {
             throw new IllegalArgumentException("O motivo do cancelamento é obrigatório.");
         }
 
-        AgendamentoSessao agendamento = agendamentoSessaoRepository.findById(id)
+        AgendamentoSessao agendamento = agendamentoSessaoRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Agendamento não encontrado com o ID: " + id));
 
-        agendamento.setStatus(StatusSessao.CANCELADA_ABSENTEISMO);
+        if (agendamento.getStatus() != StatusSessao.AGENDADA) {
+            throw new IllegalStateException("A sessão já foi cancelada.");
+        }
+        cotaMensalService.incrementarCota(
+                agendamento.getEscalaAtendimento().getProfissional().getId(),
+                agendamento.getEscalaAtendimento().getEspecialidade().getId(),
+                agendamento.getDataAgendada());
+        agendamento.setStatus(StatusSessao.CANCELADA);
         agendamento.setMotivoCancelamento(motivo);
         agendamento.setCanceladoEm(LocalDateTime.now());
 
-        return mapper.toResponseDTO(agendamentoSessaoRepository.save(agendamento));
+        AgendamentoSessao salva = agendamentoSessaoRepository.save(agendamento);
+        dataDisponivelRealocacaoService.disponibilizarVaga(salva);
+        return mapper.toResponseDTO(salva);
     }
 
     @Transactional

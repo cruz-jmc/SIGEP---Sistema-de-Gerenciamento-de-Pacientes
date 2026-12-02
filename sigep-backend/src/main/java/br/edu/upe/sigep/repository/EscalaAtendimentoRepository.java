@@ -17,6 +17,8 @@ public interface EscalaAtendimentoRepository extends JpaRepository<EscalaAtendim
 
     List<EscalaAtendimento> findByAtivoTrue();
 
+    List<EscalaAtendimento> findByAtivoTrueAndGrupoAndEspecialidadeId(Grupos grupo, Long especialidadeId);
+
     List<EscalaAtendimento> findByProfissionalIdAndAtivoTrue(Long profissionalId);
 
     @Query("""

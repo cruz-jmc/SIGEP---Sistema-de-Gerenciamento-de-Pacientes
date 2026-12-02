@@ -1,10 +1,13 @@
 package br.edu.upe.sigep.service.impl;
 
 import br.edu.upe.sigep.dto.request.RealocacaoRequestDTO;
+import br.edu.upe.sigep.dto.request.AgendamentoSessaoRequestDTO;
 import br.edu.upe.sigep.dto.response.DataDisponivelRealocacaoResponseDTO;
 import br.edu.upe.sigep.entity.AgendamentoSessao;
 import br.edu.upe.sigep.entity.DataDisponivelRealocacao;
 import br.edu.upe.sigep.entity.Usuario;
+import br.edu.upe.sigep.chain.agendamento.ValidacaoAgendamentoContext;
+import br.edu.upe.sigep.chain.agendamento.ValidadorAgendamentoChain;
 import br.edu.upe.sigep.enums.CriterioPriorizacaoRealocacao;
 import br.edu.upe.sigep.enums.StatusDataDisponivel;
 import br.edu.upe.sigep.enums.StatusSessao;
@@ -21,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +37,8 @@ public class DataDisponivelRealocacaoService {
     private final UsuarioRepository usuarioRepository;
     private final DataDisponivelRealocacaoMapper mapper;
     private final PriorizacaoRealocacaoContext priorizacaoContext;
+    private final CotaMensalService cotaMensalService;
+    private final ValidadorAgendamentoChain validadorAgendamentoChain;
 
     @Transactional
     public DataDisponivelRealocacaoResponseDTO disponibilizarVaga(Long agendamentoOrigemId) {
@@ -100,7 +106,7 @@ public class DataDisponivelRealocacaoService {
                     "Esta vaga não está disponível para realocação (status atual: " + disponibilidade.getStatus() + ").");
         }
 
-        AgendamentoSessao agendamentoDestino = agendamentoSessaoRepository.findById(dto.getAgendamentoDestinoId())
+        AgendamentoSessao agendamentoDestino = agendamentoSessaoRepository.findByIdForUpdate(dto.getAgendamentoDestinoId())
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Agendamento de destino não encontrado com ID: " + dto.getAgendamentoDestinoId()));
 
@@ -111,6 +117,9 @@ public class DataDisponivelRealocacaoService {
 
         if (agendamentoDestino.getStatus() != StatusSessao.AGENDADA) {
             throw new IllegalStateException("Apenas sessões com status AGENDADA podem ser realocadas.");
+        }
+        if (disponibilidade.getDataDisponivel().isBefore(LocalDate.now())) {
+            throw new IllegalStateException("A data disponibilizada para realocação já está no passado.");
         }
 
         if (!agendamentoDestino.getEscalaAtendimento().getId()
@@ -123,6 +132,19 @@ public class DataDisponivelRealocacaoService {
                 agendamentoDestino.getId(), StatusDataDisponivel.REALOCADA)) {
             throw new IllegalStateException("Este agendamento de destino já foi utilizado em outra realocação.");
         }
+
+        AgendamentoSessaoRequestDTO validacao = new AgendamentoSessaoRequestDTO(
+                agendamentoDestino.getPlanoTratamento().getId(),
+                disponibilidade.getEscalaAtendimento().getId(),
+                agendamentoDestino.getNumeroSessao(),
+                disponibilidade.getDataDisponivel());
+        validadorAgendamentoChain.validar(new ValidacaoAgendamentoContext(
+                validacao, agendamentoDestino.getPlanoTratamento(), disponibilidade.getEscalaAtendimento()));
+
+        cotaMensalService.decrementarCota(
+                disponibilidade.getEscalaAtendimento().getProfissional().getId(),
+                disponibilidade.getEscalaAtendimento().getEspecialidade().getId(),
+                disponibilidade.getDataDisponivel());
 
         agendamentoDestino.setDataAgendada(disponibilidade.getDataDisponivel());
         agendamentoSessaoRepository.save(agendamentoDestino);
