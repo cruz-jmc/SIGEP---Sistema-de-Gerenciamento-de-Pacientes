@@ -44,14 +44,30 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
-                        .requestMatchers("/api/usuarios", "/api/usuarios/**").hasRole("COORDENADOR")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/usuarios",
+                                "/api/usuarios/{id:[+-]?[0-9]+}"
+                        ).hasRole("COORDENADOR")
+
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/usuarios"
+                        ).hasRole("COORDENADOR")
+
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/usuarios/{id:[+-]?[0-9]+}",
+                                "/api/usuarios/coordenador/credenciais"
+                        ).hasRole("COORDENADOR")
+
+                        .requestMatchers(HttpMethod.DELETE,
+                                "/api/usuarios/{id:[+-]?[0-9]+}"
+                        ).hasRole("COORDENADOR")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/auditorias/usuario/{usuarioId:[+-]?[0-9]+}",
                                 "/api/auditorias/tabela/{tabelaNome}",
                                 "/api/auditorias/registro/{registroId:[+-]?[0-9]+}",
                                 "/api/auditorias/cronologica").hasRole("COORDENADOR")
                         .requestMatchers(HttpMethod.POST,
-                                "/api/auditorias").hasRole("COORDENADOR")
+                                "/api/auditorias").denyAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/pacientes",
                                 "/api/pacientes/{id:[+-]?[0-9]+}",
@@ -78,18 +94,30 @@ public class SecurityConfig {
                                 "/api/escalas",
                                 "/api/escalas/profissional/{profissionalId:[+-]?[0-9]+}/ativas",
                                 "/api/escalas/{escalaId:[+-]?[0-9]+}",
-                                "/api/cotas-mensais/disponibilidade").hasAnyRole("COORDENADOR", "FUNCIONARIO")
+                                "/api/cotas-mensais",
+                                "/api/cotas",
+                                "/api/cotas-mensais/{id:[+-]?[0-9]+}",
+                                "/api/cotas/{id:[+-]?[0-9]+}",
+                                "/api/cotas-mensais/disponibilidade",
+                                "/api/realocacoes/disponiveis",
+                                "/api/realocacoes/sugerir",
+                                "/api/cotas/disponibilidade").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/pacientes",
                                 "/api/profissionais",
                                 "/api/especialidades",
                                 "/api/solicitacoes",
                                 "/api/agendamentos-sessoes",
-                                "/api/escalas").hasAnyRole("COORDENADOR", "FUNCIONARIO")
+                                "/api/escalas",
+                                "/api/cotas-mensais",
+                                "/api/cotas").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/pacientes/{id:[+-]?[0-9]+}",
                                 "/api/profissionais/{id:[+-]?[0-9]+}",
-                                "/api/especialidades/{id:[+-]?[0-9]+}").hasAnyRole("COORDENADOR", "FUNCIONARIO")
+                                "/api/especialidades/{id:[+-]?[0-9]+}",
+                                "/api/cotas-mensais/{id:[+-]?[0-9]+}",
+                                "/api/escalas/{escalaId:[+-]?[0-9]+}",
+                                "/api/cotas/{id:[+-]?[0-9]+}").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/pacientes/{id:[+-]?[0-9]+}/reativar",
                                 "/api/profissionais/{id:[+-]?[0-9]+}/ativo",
@@ -100,9 +128,12 @@ public class SecurityConfig {
                                 "/api/planos-tratamento/{id:[+-]?[0-9]+}/cancelar",
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}/presenca",
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}/cancelar",
-                                "/api/cotas-mensais/decrementar").hasAnyRole("COORDENADOR", "FUNCIONARIO")
+                                "/api/cotas-mensais/decrementar",
+                                "/api/realocacoes/{id:[+-]?[0-9]+}/realocar",
+                                "/api/cotas/decrementar").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/pacientes/{id:[+-]?[0-9]+}",
+                                "/api/escalas/{escalaId:[+-]?[0-9]+}",
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .anyRequest().denyAll()
                 )

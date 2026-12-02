@@ -37,7 +37,7 @@ class SigepBackendApplicationIT extends IntegracaoUsuarios {
                 .filter(migracao -> migracao.getVersion() != null)
                 .map(migracao -> migracao.getVersion().getVersion())
                 .toList();
-        assertEquals(List.of("1", "2", "4"), versoesAplicadas);
+        assertEquals(List.of("1", "2", "4", "5"), versoesAplicadas);
         flyway.validate();
     }
 
