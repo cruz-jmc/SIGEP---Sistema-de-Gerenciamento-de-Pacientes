@@ -95,6 +95,10 @@ public class SecurityConfig {
                                 "/api/escalas/profissional/{profissionalId:[+-]?[0-9]+}/ativas",
                                 "/api/escalas/{escalaId:[+-]?[0-9]+}",
                                 "/api/cotas-mensais",
+                                "/api/cotas-mensais/{id:[+-]?[0-9]+}",
+                                "/api/cotas-mensais/disponibilidade",
+                                "/api/realocacoes/disponiveis",
+                                "/api/realocacoes/sugerir").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                                 "/api/cotas",
                                 "/api/cotas-mensais/{id:[+-]?[0-9]+}",
                                 "/api/cotas/{id:[+-]?[0-9]+}",
@@ -109,6 +113,7 @@ public class SecurityConfig {
                                 "/api/solicitacoes",
                                 "/api/agendamentos-sessoes",
                                 "/api/escalas",
+                                "/api/cotas-mensais").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                                 "/api/cotas-mensais",
                                 "/api/cotas").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.PUT,
@@ -129,6 +134,7 @@ public class SecurityConfig {
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}/presenca",
                                 "/api/agendamentos-sessoes/{id:[+-]?[0-9]+}/cancelar",
                                 "/api/cotas-mensais/decrementar",
+                                "/api/realocacoes/{id:[+-]?[0-9]+}/realocar").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                                 "/api/realocacoes/{id:[+-]?[0-9]+}/realocar",
                                 "/api/cotas/decrementar").hasAnyRole("COORDENADOR", "FUNCIONARIO")
                         .requestMatchers(HttpMethod.DELETE,
