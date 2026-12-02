@@ -1,6 +1,7 @@
 package br.edu.upe.sigep.controller;
 
-import br.edu.upe.sigep.entity.Auditoria;
+import br.edu.upe.sigep.dto.response.AuditoriaResponseDTO;
+import br.edu.upe.sigep.mapper.AuditoriaMapper;
 import br.edu.upe.sigep.service.impl.AuditoriaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -15,42 +16,51 @@ public class AuditoriaController {
 
     private final AuditoriaService auditoriaService;
 
-    @PostMapping
-    public ResponseEntity<Auditoria> registrar(
-            @RequestBody Auditoria auditoria) {
-
-        return ResponseEntity.status(201)
-                .body(auditoriaService.registrar(auditoria));
-    }
-
     @GetMapping("/usuario/{usuarioId}")
-    public ResponseEntity<List<Auditoria>> listarPorUsuario(
-            @PathVariable Long usuarioId) {
+    public ResponseEntity<List<AuditoriaResponseDTO>>
+    listarPorUsuario(@PathVariable Long usuarioId) {
 
         return ResponseEntity.ok(
-                auditoriaService.listarPorUsuario(usuarioId));
+                auditoriaService.listarPorUsuario(usuarioId)
+                        .stream()
+                        .map(AuditoriaMapper::toResponse)
+                        .toList()
+        );
     }
 
     @GetMapping("/tabela/{tabelaNome}")
-    public ResponseEntity<List<Auditoria>> listarPorTabela(
-            @PathVariable String tabelaNome) {
+    public ResponseEntity<List<AuditoriaResponseDTO>>
+    listarPorTabela(@PathVariable String tabelaNome) {
 
         return ResponseEntity.ok(
-                auditoriaService.listarPorTabela(tabelaNome));
+                auditoriaService.listarPorTabela(tabelaNome)
+                        .stream()
+                        .map(AuditoriaMapper::toResponse)
+                        .toList()
+        );
     }
 
     @GetMapping("/registro/{registroId}")
-    public ResponseEntity<List<Auditoria>> listarPorRegistro(
-            @PathVariable Long registroId) {
+    public ResponseEntity<List<AuditoriaResponseDTO>>
+    listarPorRegistro(@PathVariable Long registroId) {
 
         return ResponseEntity.ok(
-                auditoriaService.listarPorRegistro(registroId));
+                auditoriaService.listarPorRegistro(registroId)
+                        .stream()
+                        .map(AuditoriaMapper::toResponse)
+                        .toList()
+        );
     }
 
     @GetMapping("/cronologica")
-    public ResponseEntity<List<Auditoria>> listarCronologicamente() {
+    public ResponseEntity<List<AuditoriaResponseDTO>>
+    listarCronologicamente() {
 
         return ResponseEntity.ok(
-                auditoriaService.listarCronologicamente());
+                auditoriaService.listarCronologicamente()
+                        .stream()
+                        .map(AuditoriaMapper::toResponse)
+                        .toList()
+        );
     }
 }

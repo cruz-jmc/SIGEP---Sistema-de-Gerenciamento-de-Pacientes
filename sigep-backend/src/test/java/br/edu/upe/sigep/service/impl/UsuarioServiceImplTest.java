@@ -22,6 +22,7 @@ import static br.edu.upe.sigep.enums.PerfilUsuario.COORDENADOR;
 import static br.edu.upe.sigep.enums.PerfilUsuario.FUNCIONARIO;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
 
 class UsuarioServiceImplTest {
 
@@ -29,7 +30,15 @@ class UsuarioServiceImplTest {
     private static final String EMAIL = "funcionario@sigep.example";
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-    private final UsuarioServiceImpl service = new UsuarioServiceImpl(usuarios, new UsuarioMapper(), encoder);
+    private final AuditoriaService auditoriaService =
+            mock(AuditoriaService.class);
+    private final UsuarioServiceImpl service =
+            new UsuarioServiceImpl(
+                    usuarios,
+                    new UsuarioMapper(),
+                    encoder,
+                    auditoriaService
+            );
     private final Usuario coordenador = new Usuario();
     private final Usuario funcionario = new Usuario();
 
