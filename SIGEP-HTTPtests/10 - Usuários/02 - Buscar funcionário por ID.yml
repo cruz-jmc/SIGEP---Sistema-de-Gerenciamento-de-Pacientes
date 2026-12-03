@@ -5,11 +5,10 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/api/usuarios/{{funcionarioId}}"
+  url: "{{baseUrl}}/api/usuarios/7"
   headers:
     - name: Accept
       value: application/json
-  auth: none
 
 runtime:
   scripts:

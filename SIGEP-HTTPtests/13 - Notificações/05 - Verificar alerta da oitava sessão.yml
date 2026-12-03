@@ -1,0 +1,45 @@
+info:
+  name: 05 - Verificar alerta da oitava sessão
+  type: http
+  seq: 5
+http:
+  method: GET
+  url: '{{baseUrl}}/api/notificacoes'
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("HTTP 200 e contrato da demonstração", function () {
+          expect(res.getStatus()).to.equal(200);
+          const dados = res.getBody();
+          expect(dados).to.be.an("array");
+          const destinatario = Number(bru.getVar("observerCoordenadorId"));
+          expect(destinatario).to.be.greaterThan(0);
+          expect(dados.every(n => n.destinatarioId === destinatario)).to.be.true;
+          const plano = Number(bru.getVar("observerPlanoId"));
+          expect(plano).to.be.greaterThan(0);
+          const alertas = dados.filter(n => n.tipo === "ALERTA_OITAVA_SESSAO" && n.planoId === plano);
+          const inicial = bru.getVar("observerNotificacoesIniciais");
+          expect(inicial, "Execute o passo 01 primeiro").to.be.a("string");
+          const idsIniciais = JSON.parse(inicial);
+
+          expect(alertas).to.have.lengthOf(1);
+          const [notificacao] = alertas;
+          expect(idsIniciais).not.to.include(notificacao.id);
+          expect(notificacao.mensagem).to.equal("O plano de tratamento atingiu oito comparecimentos confirmados.");
+          expect(Number.isInteger(notificacao.id) && notificacao.id > 0).to.be.true;
+          expect(notificacao.lida).to.be.false;
+          expect(notificacao.lidoEm).to.equal(null);
+          expect(notificacao.criadaEm).to.be.a("string").and.not.be.empty;
+          bru.setVar("observerAlertaOitavaId", String(notificacao.id));
+        });
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
