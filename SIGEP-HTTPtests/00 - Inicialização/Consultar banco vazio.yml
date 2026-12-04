@@ -2,14 +2,16 @@ info:
   name: Consultar banco vazio
   type: http
   seq: 1
-
 http:
   method: GET
-  url: http://localhost:8080/api/especialidades
+  url: '{{baseUrl}}/api/especialidades'
   auth: inherit
-
 settings:
   encodeUrl: true
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

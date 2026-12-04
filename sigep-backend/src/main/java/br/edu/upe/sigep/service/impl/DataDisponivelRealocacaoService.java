@@ -41,6 +41,7 @@ public class DataDisponivelRealocacaoService {
     private final PriorizacaoRealocacaoContext priorizacaoContext;
     private final CotaMensalService cotaMensalService;
     private final ValidadorAgendamentoChain validadorAgendamentoChain;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -70,7 +71,11 @@ public class DataDisponivelRealocacaoService {
             throw new IllegalStateException("Já existe uma disponibilidade registrada para esta sessão de origem.");
         }
 
-        Usuario usuarioLogado = obterUsuarioAutenticado();
+        return liberar(sessaoCancelada, obterUsuarioAutenticado().getId());
+    }
+
+    public DataDisponivelRealocacaoResponseDTO liberar(AgendamentoSessao sessaoCancelada, Long autor) {
+        Usuario usuarioLogado = autor==null ? null : usuarioRepository.getReferenceById(autor);
 
         DataDisponivelRealocacao disponibilidade = new DataDisponivelRealocacao();
         disponibilidade.setDataDisponivel(sessaoCancelada.getDataAgendada());
@@ -97,7 +102,7 @@ public class DataDisponivelRealocacaoService {
     @Transactional(readOnly = true)
     public List<DataDisponivelRealocacaoResponseDTO> listarDisponiveis(CriterioPriorizacaoRealocacao criterio) {
         List<DataDisponivelRealocacao> vagas = realocacaoRepository.findByStatus(StatusDataDisponivel.DISPONIVEL);
-        return priorizacaoContext.executarPriorizacao(criterio, vagas)
+        return priorizacaoContext.executarPriorizacao(criterio, vagas.stream().filter(v -> !v.getDataDisponivel().isBefore(LocalDate.now())).toList())
                 .stream()
                 .map(mapper::toResponseDTO)
                 .toList();
@@ -106,6 +111,31 @@ public class DataDisponivelRealocacaoService {
     @Transactional(readOnly = true)
     public Optional<DataDisponivelRealocacaoResponseDTO> sugerirMelhorVaga(CriterioPriorizacaoRealocacao criterio) {
         return listarDisponiveis(criterio).stream().findFirst();
+    }
+
+    @Transactional(readOnly=true)
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('FUNCIONARIO','COORDENADOR')")
+    public List<java.util.Map<String,Object>> elegiveis(long id) {
+        if(!realocacaoRepository.existsById(id)) throw new EntityNotFoundException("Vaga inexistente.");
+        return jdbc.queryForList("""
+                select a.id,pa.nome_completo as "pacienteNome",a.data_agendada as "dataAgendada",a.numero_sessao as "numeroSessao"
+                from data_disponivel_realocacao v join escala_atendimento e on e.id=v.escala_atendimento_id
+                join profissional pr on pr.id=e.profissional_id and pr.ativo join especialidade esp on esp.id=e.especialidade_id and esp.ativo
+                join plano_tratamento pt on pt.especialidade_id=e.especialidade_id and pt.grupo=e.grupo and pt.status_plano='ATIVO'
+                join paciente pa on pa.id=pt.paciente_id and pa.ativo join agendamento_sessao a on a.plano_id=pt.id
+                join escala_atendimento anterior on anterior.id=a.escala_atendimento_id and anterior.turno=e.turno
+                join cota_mensal c on c.especialidade_id=e.especialidade_id and c.ano_referencia=extract(year from v.data_disponivel)
+                and c.mes_referencia=extract(month from v.data_disponivel)
+                where v.id=? and v.status='DISPONIVEL' and e.ativo and a.status='AGENDADA' and a.status_presenca='PENDENTE'
+                and v.data_disponivel+e.hora_inicio>=(now() at time zone 'America/Recife')
+                and a.data_agendada>v.data_disponivel and v.data_disponivel between e.vigencia_inicio and e.vigencia_fim
+                and (a.cota_reservada_id=c.id or c.consumo<c.quantidade_cota_limite)
+                and (select count(*) from agendamento_sessao x where x.escala_atendimento_id=e.id and x.data_agendada=v.data_disponivel and x.status='AGENDADA')<e.pacientes_por_turno
+                and not exists(select from agendamento_sessao x join plano_tratamento t on t.id=x.plano_id
+                  join escala_atendimento y on y.id=x.escala_atendimento_id where t.paciente_id=pt.paciente_id
+                  and x.status='AGENDADA' and x.data_agendada=v.data_disponivel and y.turno=e.turno)
+                order by a.data_agendada,pa.nome_completo,a.id
+                """,id);
     }
 
     @Transactional
@@ -137,30 +167,46 @@ public class DataDisponivelRealocacaoService {
             throw new IllegalStateException("A data disponibilizada para realocação já está no passado.");
         }
 
-        if (!agendamentoDestino.getEscalaAtendimento().getId()
-                .equals(disponibilidade.getEscalaAtendimento().getId())) {
-            throw new IllegalArgumentException(
-                    "O agendamento de destino deve pertencer à mesma escala de atendimento da vaga disponível.");
-        }
-
-        if (realocacaoRepository.existsByAgendamentoDestinoIdAndStatus(
-                agendamentoDestino.getId(), StatusDataDisponivel.REALOCADA)) {
-            throw new IllegalStateException("Este agendamento de destino já foi utilizado em outra realocação.");
-        }
-
+        var escala = disponibilidade.getEscalaAtendimento();
+        var anterior = agendamentoDestino.getEscalaAtendimento();
+        if(escala.getHoraInicio()!=null && disponibilidade.getDataDisponivel().atTime(escala.getHoraInicio())
+                .isBefore(LocalDateTime.now(java.time.ZoneId.of("America/Recife"))))
+            throw new IllegalStateException("O turno disponível já começou.");
+        if(agendamentoDestino.getStatusPresenca()!=br.edu.upe.sigep.enums.StatusPresenca.PENDENTE ||
+                !disponibilidade.getDataDisponivel().isBefore(agendamentoDestino.getDataAgendada()) ||
+                escala.getGrupo()!=agendamentoDestino.getPlanoTratamento().getGrupo() ||
+                !escala.getTurno().equals(anterior.getTurno()) ||
+                !escala.getEspecialidade().getId().equals(anterior.getEspecialidade().getId()))
+            throw new IllegalStateException("A vaga precisa antecipar uma sessão pendente compatível.");
+        var planoId=agendamentoDestino.getPlanoTratamento().getId();
+        String statusAtual=jdbc.queryForObject("select status_plano from plano_tratamento where id=? for no key update",String.class,planoId);
+        if(!"ATIVO".equals(statusAtual)) throw new IllegalStateException("Plano inativo.");
+        jdbc.queryForObject("select id from paciente where id=? for update",Long.class,agendamentoDestino.getPlanoTratamento().getPacienteId());
+        jdbc.queryForList("select id from profissional where id in (?,?) order by id for update",Long.class,
+                anterior.getProfissional().getId(),escala.getProfissional().getId());
+        jdbc.queryForObject("select id from escala_atendimento where id=? for update",Long.class,escala.getId());
         AgendamentoSessaoRequestDTO validacao = new AgendamentoSessaoRequestDTO(
                 agendamentoDestino.getPlanoTratamento().getId(),
                 disponibilidade.getEscalaAtendimento().getId(),
                 agendamentoDestino.getNumeroSessao(),
                 disponibilidade.getDataDisponivel());
         validadorAgendamentoChain.validar(new ValidacaoAgendamentoContext(
-                validacao, agendamentoDestino.getPlanoTratamento(), disponibilidade.getEscalaAtendimento()));
+                validacao, agendamentoDestino.getPlanoTratamento(), disponibilidade.getEscalaAtendimento(),agendamentoDestino));
 
-        cotaMensalService.decrementarCota(
-                disponibilidade.getEscalaAtendimento().getProfissional().getId(),
+        cotaMensalService.reservar(agendamentoDestino,
                 disponibilidade.getEscalaAtendimento().getEspecialidade().getId(),
                 disponibilidade.getDataDisponivel());
 
+        DataDisponivelRealocacao liberada = new DataDisponivelRealocacao();
+        liberada.setDataDisponivel(agendamentoDestino.getDataAgendada());
+        liberada.setEscalaAtendimento(agendamentoDestino.getEscalaAtendimento());
+        liberada.setPlanoOrigem(agendamentoDestino.getPlanoTratamento());
+        liberada.setStatus(StatusDataDisponivel.DISPONIVEL);
+        liberada.setDisponibilizadaEm(LocalDateTime.now());
+        liberada.setCadastradoPor(obterUsuarioAutenticado());
+        realocacaoRepository.save(liberada);
+        eventPublisher.publishEvent(new VagaDisponibilizadaEvent(liberada.getId(),liberada.getEscalaAtendimento().getId(),liberada.getDataDisponivel()));
+        agendamentoDestino.setEscalaAtendimento(disponibilidade.getEscalaAtendimento());
         agendamentoDestino.setDataAgendada(disponibilidade.getDataDisponivel());
         agendamentoSessaoRepository.save(agendamentoDestino);
 
@@ -168,6 +214,10 @@ public class DataDisponivelRealocacaoService {
         disponibilidade.setStatus(StatusDataDisponivel.REALOCADA);
         disponibilidade.setRealocadaEm(LocalDateTime.now());
 
+        var plano = agendamentoDestino.getPlanoTratamento();
+        eventPublisher.publishEvent(new br.edu.upe.sigep.event.MovimentoClinico(
+                br.edu.upe.sigep.enums.TipoNotificacao.REALOCACAO_EFETUADA,disponibilidade.getId(),
+                plano.getSolicitacao().getCadastradoPor().getId(),plano.getId(),"Sessão realocada para " + disponibilidade.getDataDisponivel()));
         return mapper.toResponseDTO(realocacaoRepository.save(disponibilidade));
     }
 

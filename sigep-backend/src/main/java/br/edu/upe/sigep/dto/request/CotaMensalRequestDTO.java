@@ -11,7 +11,6 @@ import lombok.Setter;
 @Setter
 public class CotaMensalRequestDTO {
 
-    @NotNull(message = "O ID do profissional é obrigatório.")
     private Long profissionalId;
 
     @NotNull(message = "O ID da especialidade é obrigatório.")

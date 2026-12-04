@@ -9,6 +9,7 @@ public record ProfissionalResponseDTO(
         String registroConselho,
         boolean ativo,
         LocalDateTime criadoEm,
+        Long especialidadeId,
         Long cadastradoPorId
 ) {
 }

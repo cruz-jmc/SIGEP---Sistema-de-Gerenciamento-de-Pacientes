@@ -1,0 +1,21 @@
+info:
+  name: Resolver pendência
+  type: http
+  seq: 4
+http:
+  method: POST
+  url: '{{baseUrl}}/api/pendencias/{{pendenciaId}}/resolver'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "data": "{{dataReposicao}}",
+        "justificativa": "Confirmação de disponibilidade"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204", () => expect(res.getStatus()).to.equal(204));

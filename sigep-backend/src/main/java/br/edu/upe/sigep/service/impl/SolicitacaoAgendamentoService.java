@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('COORDENADOR','FUNCIONARIO')")
 @RequiredArgsConstructor
 public class SolicitacaoAgendamentoService {
 
@@ -33,7 +34,9 @@ public class SolicitacaoAgendamentoService {
     private final PacienteRepository pacienteRepository;
     private final EspecialidadeRepository especialidadeRepository;
     private final ProfissionalRepository profissionalRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final org.springframework.context.ApplicationEventPublisher eventos;
+    private final PreviaAgendamento previsao;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final EscalaAtendimentoRepository escalaAtendimentoRepository;
     private final AgendamentoSessaoRepository agendamentoSessaoRepository;
     private final CotaMensalService cotaMensalService;
@@ -42,8 +45,19 @@ public class SolicitacaoAgendamentoService {
     private final ValidadorAgendamentoChain validadorAgendamentoChain;
     private final UsuarioAutenticadoResolver usuarioAutenticadoResolver;
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FUNCIONARIO')")
     @Transactional
     public SolicitacaoAgendamentoResponseDTO salvar(SolicitacaoAgendamentoRequestDTO dto) {
+        var solicitacao = preparar(dto);
+        solicitacao.setCriadoEm(LocalDateTime.now());
+        solicitacao.setStatusSolicitacao(StatusSolicitacao.PENDENTE);
+
+        SolicitacaoAgendamento salva = solicitacaoAgendamentoRepository.save(solicitacao);
+        publicar(salva, br.edu.upe.sigep.enums.TipoNotificacao.SOLICITACAO_CRIADA, salva.getId());
+        return mapper.toResponseDTO(salva);
+    }
+
+    private SolicitacaoAgendamento preparar(SolicitacaoAgendamentoRequestDTO dto) {
         Paciente paciente = pacienteRepository.findById(dto.getPacienteId())
                 .orElseThrow(() -> new IllegalArgumentException("Paciente não encontrado com ID: " + dto.getPacienteId()));
 
@@ -58,17 +72,53 @@ public class SolicitacaoAgendamentoService {
                     .orElseThrow(() -> new IllegalArgumentException("Profissional não encontrado com ID: " + dto.getProfissionalId()));
         }
 
-        SolicitacaoAgendamento solicitacao = mapper.toEntity(dto, paciente, especialidade, profissional, cadastradoPor);
-        solicitacao.setCriadoEm(LocalDateTime.now());
-        solicitacao.setStatusSolicitacao(StatusSolicitacao.PENDENTE);
+        if (!paciente.isAtivo() || !especialidade.isAtivo() || (profissional != null &&
+                (!profissional.isAtivo() || !profissional.getEspecialidade().getId().equals(especialidade.getId())))) {
+            throw new IllegalStateException("Cadastro inativo ou profissional incompatível.");
+        }
+        return mapper.toEntity(dto, paciente, especialidade, profissional, cadastradoPor);
+    }
 
-        SolicitacaoAgendamento salva = solicitacaoAgendamentoRepository.save(solicitacao);
-        return mapper.toResponseDTO(salva);
+    @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('FUNCIONARIO')")
+    public SolicitacaoAgendamentoResponseDTO reenviar(Long id, SolicitacaoAgendamentoRequestDTO dto) {
+        var s = solicitacaoAgendamentoRepository.findByIdForUpdate(id).orElseThrow(jakarta.persistence.EntityNotFoundException::new);
+        if (!s.getCadastradoPor().getId().equals(autorDaConsulta())) throw new jakarta.persistence.EntityNotFoundException("Solicitação inexistente.");
+        if (s.getStatusSolicitacao() != StatusSolicitacao.REJEITADA) throw new IllegalStateException("Reenvio requer solicitação reprovada.");
+        var nova = preparar(dto);
+        s.setPaciente(nova.getPaciente());
+        s.setEspecialidade(nova.getEspecialidade());
+        s.setProfissional(nova.getProfissional());
+        s.setEncaminhadoEm(nova.getEncaminhadoEm());
+        s.setTurno(nova.getTurno());
+        s.setDataAtendimentoInicial(nova.getDataAtendimentoInicial());
+        s.setAnalisadoPor(null);
+        s.setMotivoRejeicao(null);
+        s.setRevisadoEm(null);
+        s.setStatusSolicitacao(StatusSolicitacao.PENDENTE);
+        var ultimaDecisao = jdbc.queryForObject("select max(id) from decisao_solicitacao where solicitacao_id=?",Long.class,id);
+        publicar(s, br.edu.upe.sigep.enums.TipoNotificacao.SOLICITACAO_REENVIADA, ultimaDecisao);
+        return mapper.toResponseDTO(s);
+    }
+
+    @Transactional(readOnly=true)
+    public List<java.util.Map<String,Object>> decisoes(long id) {
+        if(solicitacaoAgendamentoRepository.consultar(autorDaConsulta(),null,null,id).isEmpty())
+            throw new jakarta.persistence.EntityNotFoundException("Solicitação inexistente.");
+        return jdbc.queryForList("""
+                select d.id,d.resultado,d.registrado_em,d.justificativa,u.nome revisor from decisao_solicitacao d
+                join usuario u on u.id=d.revisor_id where d.solicitacao_id=? order by d.id
+                """,id);
+    }
+
+    private Long autorDaConsulta() {
+        Usuario usuario = usuarioAutenticadoResolver.resolver();
+        return usuario.getPerfil() == br.edu.upe.sigep.enums.PerfilUsuario.COORDENADOR ? null : usuario.getId();
     }
 
     @Transactional(readOnly = true)
     public List<SolicitacaoAgendamentoResponseDTO> listarTodas() {
-        return solicitacaoAgendamentoRepository.findAll()
+        return solicitacaoAgendamentoRepository.consultar(autorDaConsulta(), null, null, null)
                 .stream()
                 .map(mapper::toResponseDTO)
                 .toList();
@@ -76,13 +126,13 @@ public class SolicitacaoAgendamentoService {
 
     @Transactional(readOnly = true)
     public Optional<SolicitacaoAgendamentoResponseDTO> buscarPorId(Long id) {
-        return solicitacaoAgendamentoRepository.findById(id)
+        return solicitacaoAgendamentoRepository.consultar(autorDaConsulta(), null, null, id).stream().findFirst()
                 .map(mapper::toResponseDTO);
     }
 
     @Transactional(readOnly = true)
     public List<SolicitacaoAgendamentoResponseDTO> buscarPorPaciente(Long pacienteId) {
-        return solicitacaoAgendamentoRepository.findByPacienteId(pacienteId)
+        return solicitacaoAgendamentoRepository.consultar(autorDaConsulta(), pacienteId, null, null)
                 .stream()
                 .map(mapper::toResponseDTO)
                 .toList();
@@ -90,12 +140,13 @@ public class SolicitacaoAgendamentoService {
 
     @Transactional(readOnly = true)
     public List<SolicitacaoAgendamentoResponseDTO> buscarPorStatus(StatusSolicitacao status) {
-        return solicitacaoAgendamentoRepository.findByStatusSolicitacao(status)
+        return solicitacaoAgendamentoRepository.consultar(autorDaConsulta(), null, status, null)
                 .stream()
                 .map(mapper::toResponseDTO)
                 .toList();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     @Transactional(readOnly = true)
     public List<SolicitacaoAgendamentoResponseDTO> listarPendentes() {
         return solicitacaoAgendamentoRepository.findByStatusSolicitacao(StatusSolicitacao.PENDENTE)
@@ -104,8 +155,9 @@ public class SolicitacaoAgendamentoService {
                 .toList();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     @Transactional
-    public SolicitacaoAgendamentoResponseDTO aprovarSolicitacao(Long id) {
+    public SolicitacaoAgendamentoResponseDTO aprovarSolicitacao(Long id, Confirmacao confirmacao) {
         Usuario revisor = usuarioAutenticadoResolver.resolver();
         SolicitacaoAgendamento solicitacao = solicitacaoAgendamentoRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Solicitação não encontrada com ID: " + id));
@@ -114,45 +166,41 @@ public class SolicitacaoAgendamentoService {
             throw new IllegalArgumentException("Esta solicitação já foi analisada anteriormente.");
         }
 
+        jdbc.queryForObject("select id from paciente where id=? and ativo for update", Long.class, solicitacao.getPaciente().getId());
+        if (!solicitacao.getEspecialidade().isAtivo() || solicitacao.getEspecialidade().getLimiteComplementares()==null)
+            throw new IllegalStateException("Especialidade inativa ou limite de complementares ausente.");
+        var previa = calcular(solicitacao, confirmacao);
+        if (previa.profissionalId()==null) throw new IllegalStateException("Sem profissional elegível.");
+        profissionalRepository.bloquear(previa.profissionalId()).orElseThrow();
+        previa = previsao.calcular(solicitacao, previa.profissionalId(), previa.datas().stream().map(PreviaAgendamento.DataPrevista::data).toList());
+        if (previa.datas().stream().anyMatch(d -> d.conflito()!=null)) throw new IllegalStateException("A prévia possui conflitos.");
+        if(confirmacao!=null && ((confirmacao.grupoConfirmado()!=null && confirmacao.grupoConfirmado()!=previa.grupo()) ||
+                (confirmacao.escalasConfirmadas()!=null && !confirmacao.escalasConfirmadas().equals(
+                        previa.datas().stream().map(PreviaAgendamento.DataPrevista::escalaId).toList()))))
+            throw new IllegalStateException("A disponibilidade mudou. Consulte uma nova prévia.");
+        solicitacao.setGrupo(previa.grupo());
+        solicitacao.setProfissional(profissionalRepository.getReferenceById(previa.profissionalId()));
         LocalDateTime agora = LocalDateTime.now();
         solicitacao.setAnalisadoPor(revisor);
         solicitacao.setRevisadoEm(agora);
         solicitacao.setStatusSolicitacao(StatusSolicitacao.APROVADA);
         SolicitacaoAgendamento salva = solicitacaoAgendamentoRepository.save(solicitacao);
 
-        PlanoTratamento plano = planoTratamentoRepository.save(
-                planoTratamentoFactory.criar(salva, revisor, agora));
-        gerarSessoes(plano, salva);
-
-        return mapper.toResponseDTO(salva);
-    }
-
-    private void gerarSessoes(PlanoTratamento plano, SolicitacaoAgendamento solicitacao) {
-        List<EscalaAtendimento> escalasBase = solicitacao.getProfissional() == null
-                ? escalaAtendimentoRepository.findByAtivoTrueAndGrupoAndEspecialidadeId(
-                        solicitacao.getGrupo(), solicitacao.getEspecialidade().getId())
-                : escalaAtendimentoRepository.findByProfissionalIdAndAtivoTrue(
-                        solicitacao.getProfissional().getId()).stream()
-                        .filter(e -> e.getGrupo() == solicitacao.getGrupo()
-                                && e.getEspecialidade().getId().equals(solicitacao.getEspecialidade().getId()))
-                        .toList();
-        List<EscalaAtendimento> escalas = selecionarProfissionalElegivel(escalasBase, solicitacao);
-
-        LocalDate data = solicitacao.getDataAtendimentoInicial().isBefore(LocalDate.now())
-                ? LocalDate.now() : solicitacao.getDataAtendimentoInicial();
-        LocalDate limite = escalas.stream().map(EscalaAtendimento::getVigenciaFim)
-                .max(LocalDate::compareTo).orElse(data);
-        for (short numero = 1; numero <= 10; numero++) {
-            EscalaAtendimento escala = encontrarEscala(escalas, data);
-            while (escala == null && !data.isAfter(limite)) {
-                data = data.plusDays(1);
-                escala = encontrarEscala(escalas, data);
-            }
-            if (escala == null) throw new IllegalStateException("Não há disponibilidade de escala para completar as dez sessões.");
+        var plano = planoTratamentoFactory.criar(salva, revisor, agora);
+        plano.setGrupo(previa.grupo());
+        plano.setPacienteId(salva.getPaciente().getId());
+        plano.setEspecialidadeId(salva.getEspecialidade().getId());
+        plano.setLimiteComplementares(salva.getEspecialidade().getLimiteComplementares());
+        planoTratamentoRepository.save(plano);
+        registrarDecisao(salva, confirmacao == null ? null : confirmacao.justificativa());
+        short numero=0;
+        for (var dia : previa.datas()) {
+            numero++;
+            LocalDate data=dia.data();
+            var escala=escalaAtendimentoRepository.getReferenceById(dia.escalaId());
             AgendamentoSessaoRequestDTO dto = new AgendamentoSessaoRequestDTO(
                     plano.getId(), escala.getId(), numero, data);
             validadorAgendamentoChain.validar(new ValidacaoAgendamentoContext(dto, plano, escala));
-            cotaMensalService.decrementarCota(escala.getProfissional().getId(), escala.getEspecialidade().getId(), data);
             AgendamentoSessao sessao = new AgendamentoSessao();
             sessao.setPlanoTratamento(plano);
             sessao.setEscalaAtendimento(escala);
@@ -161,52 +209,48 @@ public class SolicitacaoAgendamentoService {
             sessao.setStatus(StatusSessao.AGENDADA);
             sessao.setStatusPresenca(StatusPresenca.PENDENTE);
             sessao.setCriadoEm(LocalDateTime.now());
+            cotaMensalService.reservar(sessao, escala.getEspecialidade().getId(), data);
             agendamentoSessaoRepository.save(sessao);
-            data = data.plusDays(1);
         }
+        return mapper.toResponseDTO(salva);
     }
 
-    private List<EscalaAtendimento> selecionarProfissionalElegivel(
-            List<EscalaAtendimento> escalasBase, SolicitacaoAgendamento solicitacao) {
-        var elegiveis = escalasBase.stream()
-                .filter(e -> e.isAtivo() && e.getProfissional() != null && e.getProfissional().isAtivo()
-                        && e.getEspecialidade() != null && e.getEspecialidade().isAtivo())
-                .sorted(java.util.Comparator.comparing(e -> e.getProfissional().getId()))
-                .collect(java.util.stream.Collectors.groupingBy(
-                        e -> e.getProfissional().getId(), java.util.LinkedHashMap::new,
-                        java.util.stream.Collectors.toList()));
-        for (List<EscalaAtendimento> candidato : elegiveis.values()) {
-            candidato.sort(java.util.Comparator.comparing(EscalaAtendimento::getId));
-            if (consegueGerarDez(candidato, solicitacao.getDataAtendimentoInicial())) return candidato;
-        }
-        throw new IllegalStateException("Nenhum profissional elegível consegue atender as dez sessões.");
+    public record Confirmacao(Long profissionalId,List<LocalDate> datas,String justificativa,br.edu.upe.sigep.enums.Grupos grupoConfirmado,List<Long> escalasConfirmadas) {}
+
+    @Transactional(readOnly=true)
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
+    public PreviaAgendamento.Resultado previa(Long id, Confirmacao c) {
+        return calcular(solicitacaoAgendamentoRepository.findById(id).orElseThrow(jakarta.persistence.EntityNotFoundException::new), c);
     }
 
-    private boolean consegueGerarDez(List<EscalaAtendimento> escalas, LocalDate dataInicial) {
-        LocalDate data = dataInicial.isBefore(LocalDate.now()) ? LocalDate.now() : dataInicial;
-        LocalDate limite = escalas.stream().map(EscalaAtendimento::getVigenciaFim)
-                .max(LocalDate::compareTo).orElse(data);
-        for (short numero = 1; numero <= 10; numero++) {
-            EscalaAtendimento escala = encontrarEscala(escalas, data);
-            while (escala == null && !data.isAfter(limite)) {
-                data = data.plusDays(1);
-                escala = encontrarEscala(escalas, data);
-            }
-            if (escala == null
-                    || agendamentoSessaoRepository.countByEscalaAtendimentoIdAndDataAgendadaAndCanceladoEmIsNull(
-                    escala.getId(), data) >= escala.getPacientesPorTurno()
-                    || !cotaMensalService.temCotaDisponivel(
-                    escala.getProfissional().getId(), escala.getEspecialidade().getId(), data)) return false;
-            data = data.plusDays(1);
-        }
-        return true;
+    private PreviaAgendamento.Resultado calcular(SolicitacaoAgendamento s, Confirmacao c) {
+        var padrao = PreviaAgendamento.datasPadrao(s.getDataAtendimentoInicial());
+        var datas = c == null || c.datas()==null ? padrao : c.datas();
+        if (datas.size()!=10 || datas.stream().anyMatch(java.util.Objects::isNull) || !datas.stream().distinct().sorted().toList().equals(datas))
+            throw new IllegalArgumentException("Informe dez datas distintas em ordem.");
+        if (!datas.equals(padrao) && (c.justificativa()==null || c.justificativa().isBlank()))
+            throw new IllegalArgumentException("Justifique as exceções de data.");
+        Long profissional = c!=null && c.profissionalId()!=null ? c.profissionalId() :
+                (s.getProfissional()==null ? null : s.getProfissional().getId());
+        return previsao.calcular(s,profissional,datas);
     }
 
-    private EscalaAtendimento encontrarEscala(List<EscalaAtendimento> escalas, java.time.LocalDate data) {
-        return escalas.stream().filter(e -> e.getDiaSemana() == DiaSemana.fromLocalDate(data)
-                && !data.isBefore(e.getVigenciaInicio()) && !data.isAfter(e.getVigenciaFim())).findFirst().orElse(null);
+    private void registrarDecisao(SolicitacaoAgendamento s,String justificativa) {
+        var decisao = jdbc.queryForObject("insert into decisao_solicitacao(solicitacao_id,revisor_id,resultado,registrado_em,justificativa) values (?,?,?,now(),?) returning id", Long.class,
+                s.getId(),s.getAnalisadoPor().getId(),s.getStatusSolicitacao().name(),justificativa);
+        publicar(s, s.getStatusSolicitacao()==StatusSolicitacao.APROVADA ?
+                br.edu.upe.sigep.enums.TipoNotificacao.SOLICITACAO_APROVADA :
+                br.edu.upe.sigep.enums.TipoNotificacao.SOLICITACAO_REJEITADA, decisao);
     }
 
+    private void publicar(SolicitacaoAgendamento s, br.edu.upe.sigep.enums.TipoNotificacao tipo, Long chave) {
+        eventos.publishEvent(new br.edu.upe.sigep.event.MovimentoClinico(tipo,chave,s.getCadastradoPor().getId(),null,
+                "Solicitação " + s.getId() + " • " + s.getStatusSolicitacao().name()));
+        jdbc.update("insert into auditoria(tabela_nome,registro_id,acao,usuario_id,criado_em) values('solicitacao_agendamento',?,?,?,now())",
+                s.getId(),tipo.name(),usuarioAutenticadoResolver.resolver().getId());
+    }
+
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     @Transactional
     public SolicitacaoAgendamentoResponseDTO rejeitarSolicitacao(Long id, String motivo) {
         if (motivo == null || motivo.trim().isEmpty()) {
@@ -225,6 +269,7 @@ public class SolicitacaoAgendamentoService {
         solicitacao.setMotivoRejeicao(motivo);
         solicitacao.setRevisadoEm(LocalDateTime.now());
         solicitacao.setStatusSolicitacao(StatusSolicitacao.REJEITADA);
+        registrarDecisao(solicitacao,motivo);
         return mapper.toResponseDTO(solicitacaoAgendamentoRepository.save(solicitacao));
     }
 }

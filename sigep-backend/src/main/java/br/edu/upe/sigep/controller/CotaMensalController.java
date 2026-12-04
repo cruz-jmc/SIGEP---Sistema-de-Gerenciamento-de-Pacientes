@@ -61,19 +61,4 @@ public class CotaMensalController {
 
         return ResponseEntity.ok(disponivel);
     }
-
-    @PatchMapping("/decrementar")
-    public ResponseEntity<Void> decrementarCota(
-            @RequestParam(required = false) Long profissionalId,
-            @RequestParam Long especialidadeId,
-            @RequestParam LocalDate data) {
-
-        if (profissionalId != null) {
-            cotaMensalService.decrementarCota(profissionalId, especialidadeId, data);
-        } else {
-            cotaMensalService.decrementarCota(especialidadeId, data);
-        }
-
-        return ResponseEntity.noContent().build();
-    }
 }

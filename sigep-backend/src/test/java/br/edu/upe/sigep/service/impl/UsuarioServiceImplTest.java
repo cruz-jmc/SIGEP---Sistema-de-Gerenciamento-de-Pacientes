@@ -130,9 +130,9 @@ class UsuarioServiceImplTest {
         var resposta = service.buscarPorId(2L);
         assertFalse(resposta.ativo());
         assertEquals(List.of(1L, 2L), service.listarTodos().stream().map(usuario -> usuario.id()).toList());
-        assertThrows(IllegalArgumentException.class, () -> service.buscarPorId(99L));
-        assertThrows(IllegalArgumentException.class, () -> service.desativarFuncionario(99L));
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(jakarta.persistence.EntityNotFoundException.class, () -> service.buscarPorId(99L));
+        assertThrows(jakarta.persistence.EntityNotFoundException.class, () -> service.desativarFuncionario(99L));
+        assertThrows(jakarta.persistence.EntityNotFoundException.class, () ->
                 service.atualizarFuncionario(99L, new UsuarioAtualizacaoRequestDTO("Nome", EMAIL)));
     }
 

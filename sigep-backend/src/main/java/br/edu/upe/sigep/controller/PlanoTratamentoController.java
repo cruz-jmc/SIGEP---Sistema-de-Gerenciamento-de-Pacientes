@@ -45,17 +45,20 @@ public class PlanoTratamentoController {
                 planoTratamentoService.buscarPorPacienteEStatus(pacienteId, status));
     }
 
-    @PatchMapping("/{id}/concluir")
-    public ResponseEntity<PlanoTratamentoResponseDTO> concluir(
-            @PathVariable Long id) {
-        return ResponseEntity.ok(
-                planoTratamentoService.concluirPlano(id));
+    private final br.edu.upe.sigep.service.impl.ReativacaoPlano reativacao;
+
+    @PatchMapping("/{id}/reativar")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void reativar(@PathVariable long id,@RequestBody Cancelamento dto) {
+        reativacao.reativar(id,dto.motivo());
     }
+
+    public record Cancelamento(String motivo) {}
 
     @PatchMapping("/{id}/cancelar")
     public ResponseEntity<PlanoTratamentoResponseDTO> cancelar(
-            @PathVariable Long id) {
+            @PathVariable Long id, @RequestBody Cancelamento dto) {
         return ResponseEntity.ok(
-                planoTratamentoService.cancelarPlano(id));
+                planoTratamentoService.cancelarPlano(id,dto.motivo()));
     }
 }

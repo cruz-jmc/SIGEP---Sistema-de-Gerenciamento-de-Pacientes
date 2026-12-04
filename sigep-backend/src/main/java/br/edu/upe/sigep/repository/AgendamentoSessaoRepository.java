@@ -30,4 +30,11 @@ public interface AgendamentoSessaoRepository extends JpaRepository<AgendamentoSe
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from AgendamentoSessao a where a.id = :id")
     java.util.Optional<AgendamentoSessao> findByIdForUpdate(@Param("id") Long id);
+    @Query(value="""
+            select exists(select from agendamento_sessao a join plano_tratamento p on p.id=a.plano_id
+                join escala_atendimento e on e.id=a.escala_atendimento_id where p.paciente_id=:paciente
+                and a.data_agendada=:data and e.turno=:turno and a.status='AGENDADA'
+                and a.id is distinct from cast(:origem as bigint))
+            """,nativeQuery=true)
+    boolean conflitoTurno(Long paciente, LocalDate data,String turno,Long origem);
 }

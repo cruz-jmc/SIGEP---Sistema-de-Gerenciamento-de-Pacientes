@@ -1,0 +1,21 @@
+info:
+  name: Reativar paciente
+  type: http
+  seq: 1
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/pacientes/{{pacienteId}}/reativar'
+  params: []
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204",()=>expect(res.getStatus()).to.equal(204));

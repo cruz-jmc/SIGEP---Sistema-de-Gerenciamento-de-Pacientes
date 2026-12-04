@@ -1,0 +1,32 @@
+info:
+  name: 09 - Login com senha incorreta
+  type: http
+  seq: 9
+http:
+  method: POST
+  url: '{{baseUrl}}/api/auth/login'
+  headers:
+  - name: Accept
+    value: application/json
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  - name: Content-Type
+    value: application/x-www-form-urlencoded
+  body:
+    type: form-urlencoded
+    data:
+    - name: email
+      value: '{{coordenadorEmail}}'
+    - name: password
+      value: senha-incorreta-para-teste
+  auth: none
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 401", () => expect(res.getStatus()).to.equal(401));
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

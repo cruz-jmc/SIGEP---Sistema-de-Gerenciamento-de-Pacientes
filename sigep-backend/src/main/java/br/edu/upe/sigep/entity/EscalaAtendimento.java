@@ -11,12 +11,17 @@ import lombok.Setter;
 import java.time.LocalDate;
 
 @Entity
+@jakarta.persistence.EntityListeners(br.edu.upe.sigep.service.impl.AuditoriaOperacional.class)
 @Table(name = "escala_atendimento")
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 public class EscalaAtendimento {
+    private String turno;
+    private java.time.LocalTime horaInicio;
+    private java.time.LocalTime horaFim;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

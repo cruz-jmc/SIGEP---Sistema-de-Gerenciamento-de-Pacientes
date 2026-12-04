@@ -12,8 +12,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresIntegracao {
 
-    private static final String URL = "jdbc:postgresql://127.0.0.1:55433/sigep_integration";
-    private static final String USUARIO = "sigep_integration";
+    private static final String URL = "jdbc:postgresql://127.0.0.1:5433/sigep_test";
+    private static final String USUARIO = "sigep_test";
 
     @Bean
     DataSource dataSource(Environment ambiente) throws SQLException {
@@ -21,8 +21,8 @@ public class PostgresIntegracao {
             throw new IllegalStateException("A suíte exige exclusivamente o perfil integration.");
         }
 
-        String url = ambiente.getRequiredProperty("SIGEP_IT_DB_URL");
-        String usuario = ambiente.getRequiredProperty("SIGEP_IT_DB_USER");
+        String url = ambiente.getProperty("SIGEP_IT_DB_URL", URL);
+        String usuario = ambiente.getProperty("SIGEP_IT_DB_USER", USUARIO);
         String senha = ambiente.getRequiredProperty("SIGEP_IT_DB_PASSWORD");
         if (!URL.equals(url) || !USUARIO.equals(usuario) || senha.isBlank()
                 || !url.equals(ambiente.getRequiredProperty("spring.datasource.url"))
@@ -46,11 +46,14 @@ public class PostgresIntegracao {
         try (var conexao = banco.getConnection();
              var consulta = conexao.createStatement();
              var resultado = consulta.executeQuery("""
-                     select current_database(), current_user, current_setting('cluster_name')
+                     select current_database(), current_user, has_database_privilege(current_user, 'sigep', 'CONNECT'),
+                            rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls,
+                            exists (select from pg_auth_members where member = r.oid)
+                     from pg_roles r where rolname = current_user
                      """)) {
-            if (!resultado.next() || !"sigep_integration".equals(resultado.getString(1))
+            if (!resultado.next() || !"sigep_test".equals(resultado.getString(1))
                     || !USUARIO.equals(resultado.getString(2))
-                    || !"sigep-integration".equals(resultado.getString(3))) {
+                    || resultado.getBoolean(3) || resultado.getBoolean(4) || resultado.getBoolean(5)) {
                 throw new IllegalStateException("O PostgreSQL não pertence ao ambiente descartável de integração.");
             }
         }

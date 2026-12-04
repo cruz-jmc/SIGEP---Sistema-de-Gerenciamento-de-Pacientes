@@ -45,7 +45,7 @@ class DataDisponivelRealocacaoServiceTest {
     @InjectMocks private DataDisponivelRealocacaoService service;
 
     @Test
-    void consumirVagaNaoPublicaNemAlteraComparecimentoDoDestino() {
+    void naoAntecipaSessaoQueJaTeveComparecimento() {
         var profissional = new Profissional();
         profissional.setId(1L);
         var especialidade = new Especialidade();
@@ -75,17 +75,10 @@ class DataDisponivelRealocacaoServiceTest {
         var pedido = new RealocacaoRequestDTO();
         pedido.setAgendamentoDestinoId(5L);
 
-        service.realocar(6L, pedido);
-
-        var ordem = inOrder(sessoes, vagas, cotas);
-        ordem.verify(sessoes).findByIdForUpdate(5L);
-        ordem.verify(vagas).buscarPorIdComLock(6L);
-        ordem.verify(cotas).decrementarCota(1L, 2L, dataDisponivel);
-        ordem.verify(sessoes).save(destino);
-        ordem.verify(vagas).save(vaga);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.realocar(6L,pedido))
+                .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(eventos,cotas);
         assertThat(destino.getStatusPresenca()).isEqualTo(StatusPresenca.COMPARECEU);
-        assertThat(destino.getDataAgendada()).isEqualTo(dataDisponivel);
-        assertThat(vaga.getStatus()).isEqualTo(StatusDataDisponivel.REALOCADA);
-        verifyNoInteractions(eventos);
+        assertThat(vaga.getStatus()).isEqualTo(StatusDataDisponivel.DISPONIVEL);
     }
 }

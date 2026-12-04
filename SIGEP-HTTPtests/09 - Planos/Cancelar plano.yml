@@ -1,0 +1,26 @@
+info:
+  name: Cancelar plano
+  type: http
+  seq: 1
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/planos-tratamento/{{planoId}}/cancelar'
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "motivo": "Interrupção administrativa de demonstração"
+      }
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

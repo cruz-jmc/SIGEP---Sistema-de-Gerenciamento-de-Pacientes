@@ -6,28 +6,28 @@ http:
   method: PATCH
   url: '{{baseUrl}}/api/notificacoes/{{observerNotificacaoVagaId}}/lida'
   headers:
-    - name: Accept
-      value: application/json
-    - name: X-XSRF-TOKEN
-      value: '{{csrfToken}}'
+  - name: Accept
+    value: application/json
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
   auth: inherit
 runtime:
   scripts:
-    - type: tests
-      code: |-
-        test("HTTP 200 e contrato da demonstração", function () {
-          expect(res.getStatus()).to.equal(200);
-          const dados = res.getBody();
-          const notificacao = dados;
-          expect(notificacao.id).to.equal(Number(bru.getVar("observerNotificacaoVagaId")));
-          expect(notificacao.destinatarioId).to.equal(Number(bru.getVar("observerCoordenadorId")));
-          expect(notificacao.tipo).to.equal("DATAS_DISPONIVEIS");
-          expect(notificacao.planoId).to.equal(null);
-          expect(notificacao.mensagem).to.equal(bru.getVar("observerMensagemVaga"));
-          expect(notificacao.lida).to.be.true;
-          expect(notificacao.lidoEm).to.be.a("string").and.not.be.empty;
-          bru.setVar("observerLidoEm", notificacao.lidoEm);
-        });
+  - type: tests
+    code: |-
+      test("HTTP 200 e contrato da demonstração", function () {
+        expect(res.getStatus()).to.equal(200);
+        const dados = res.getBody();
+        const notificacao = dados;
+        expect(notificacao.id).to.equal(Number(bru.getVar("observerNotificacaoVagaId")));
+        expect(notificacao.destinatarioId).to.equal(Number(bru.getVar("observerCoordenadorId")));
+        expect(notificacao.tipo).to.equal("DATAS_DISPONIVEIS");
+        expect(notificacao.planoId).to.equal(null);
+        expect(notificacao.mensagem).to.equal(bru.getVar("observerMensagemVaga"));
+        expect(notificacao.lida).to.be.true;
+        expect(notificacao.lidoEm).to.be.a("string").and.not.be.empty;
+        bru.setVar("observerLidoEm", notificacao.lidoEm);
+      });
 settings:
   encodeUrl: true
   timeout: 0

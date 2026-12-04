@@ -1,0 +1,26 @@
+info:
+  name: Cancelamento sem motivo
+  type: http
+  seq: 1
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/agendamentos-sessoes/{{sessaoId}}/cancelar'
+  body:
+    type: json
+    data: |-
+      {
+        "motivo": ""
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 400",()=>expect(res.getStatus()).to.equal(400));

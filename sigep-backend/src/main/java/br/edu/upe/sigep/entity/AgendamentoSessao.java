@@ -8,12 +8,18 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
+@jakarta.persistence.EntityListeners(br.edu.upe.sigep.service.impl.AuditoriaOperacional.class)
 @Table(name = "agendamento_sessao")
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 public class AgendamentoSessao {
+
+    private Long cotaReservadaId;
+    private String natureza = "INICIAL";
+    private Long sessaoOrigemId;
+    private java.time.Instant prazoAtestado;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

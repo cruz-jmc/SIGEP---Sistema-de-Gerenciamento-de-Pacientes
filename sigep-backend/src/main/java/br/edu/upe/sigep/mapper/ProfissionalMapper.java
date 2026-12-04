@@ -40,6 +40,7 @@ public final class ProfissionalMapper {
                 entidade.getRegistroConselho(),
                 entidade.isAtivo(),
                 entidade.getCriadoEm(),
+                entidade.getEspecialidade() == null ? null : entidade.getEspecialidade().getId(),
                 entidade.getCadastradoPor() == null
                         ? null
                         : entidade.getCadastradoPor().getId());

@@ -32,6 +32,11 @@ public class DataDisponivelRealocacaoController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    @GetMapping("/{id}/elegiveis")
+    public List<java.util.Map<String,Object>> elegiveis(@PathVariable long id) {
+        return realocacaoService.elegiveis(id);
+    }
+
     @PatchMapping("/{id}/realocar")
     public ResponseEntity<DataDisponivelRealocacaoResponseDTO> realocar(
             @PathVariable Long id,

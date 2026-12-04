@@ -1,0 +1,16 @@
+info:
+  name: Listar pacientes ativos
+  type: http
+http:
+  method: GET
+  url: '{{baseUrl}}/api/pacientes/ativos'
+  auth: inherit
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

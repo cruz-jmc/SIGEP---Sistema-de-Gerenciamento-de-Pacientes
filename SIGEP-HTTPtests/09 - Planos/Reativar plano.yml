@@ -1,0 +1,20 @@
+info:
+  name: Reativar plano
+  type: http
+  seq: 6
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/planos-tratamento/{{planoId}}/reativar'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "motivo": "Retomar atendimento"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204", () => expect(res.getStatus()).to.equal(204));

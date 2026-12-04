@@ -7,12 +7,15 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
+@jakarta.persistence.EntityListeners(br.edu.upe.sigep.service.impl.AuditoriaOperacional.class)
 @Table(name = "especialidade" )
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 public class Especialidade {
+    private Integer limiteComplementares;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

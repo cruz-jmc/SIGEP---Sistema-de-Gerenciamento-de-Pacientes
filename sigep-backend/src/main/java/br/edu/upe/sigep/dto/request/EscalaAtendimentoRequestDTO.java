@@ -34,4 +34,10 @@ public class EscalaAtendimentoRequestDTO {
 
     @NotNull(message = "O ID da especialidade é obrigatório.")
     private Long especialidadeId;
+    @NotNull
+    private String turno;
+    @NotNull
+    private java.time.LocalTime horaInicio;
+    @NotNull
+    private java.time.LocalTime horaFim;
 }

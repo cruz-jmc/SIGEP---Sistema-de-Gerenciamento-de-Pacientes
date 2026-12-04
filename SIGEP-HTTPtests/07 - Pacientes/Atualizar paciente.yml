@@ -1,0 +1,32 @@
+info:
+  name: Atualizar paciente
+  type: http
+  seq: 1
+http:
+  method: PUT
+  url: '{{baseUrl}}/api/pacientes/{{pacienteId}}'
+  body:
+    type: json
+    data: |-
+      {
+        "nomeCompleto": "Paciente de demonstração",
+        "cpf": "{{cpfDemo}}",
+        "cartaoSus": "{{cnsDemo}}",
+        "dataNascimento": "2000-01-10",
+        "telefone": "81900000000",
+        "endereco": "Endereço fictício",
+        "ubsOrigem": "UBS de demonstração"
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

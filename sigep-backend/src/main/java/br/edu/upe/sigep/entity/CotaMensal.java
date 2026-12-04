@@ -7,12 +7,15 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
+@jakarta.persistence.EntityListeners(br.edu.upe.sigep.service.impl.AuditoriaOperacional.class)
 @Table(name = "cota_mensal")
 @NoArgsConstructor
 @AllArgsConstructor
 @Setter
 @Getter
 public class CotaMensal {
+    private int consumo;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -28,7 +31,7 @@ public class CotaMensal {
     private Especialidade especialidade;
 
     @ManyToOne
-    @JoinColumn(name = "profissional_id", nullable = false)
+    @JoinColumn(name = "profissional_id")
     private Profissional profissional;
 
     @ManyToOne

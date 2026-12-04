@@ -14,29 +14,19 @@ import java.util.Optional;
 @Repository
 public interface CotaMensalRepository extends JpaRepository<CotaMensal, Long> {
 
-    Optional<CotaMensal> findByProfissionalIdAndEspecialidadeIdAndMesReferenciaAndAnoReferencia(
-            Long profissionalId, Long especialidadeId, Short mesReferencia, Short anoReferencia);
-
-    boolean existsByProfissionalIdAndEspecialidadeIdAndMesReferenciaAndAnoReferencia(
-            Long profissionalId, Long especialidadeId, Short mesReferencia, Short anoReferencia);
+    Optional<CotaMensal> findByEspecialidadeIdAndMesReferenciaAndAnoReferencia(Long especialidade, short mes, short ano);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-           SELECT c FROM CotaMensal c
-           WHERE c.profissional.id = :profissionalId
-             AND c.especialidade.id = :especialidadeId
-             AND c.mesReferencia = :mes
-             AND c.anoReferencia = :ano
-           """)
-    Optional<CotaMensal> buscarComLockParaAtualizacao(
-            @Param("profissionalId") Long profissionalId,
-            @Param("especialidadeId") Long especialidadeId,
-            @Param("mes") Short mes,
-            @Param("ano") Short ano);
+    @Query("select c from CotaMensal c where c.especialidade.id=:especialidade and c.mesReferencia=:mes and c.anoReferencia=:ano")
+    Optional<CotaMensal> bloquearCompetencia(Long especialidade, short mes, short ano);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from CotaMensal c where c.id=:id")
+    Optional<CotaMensal> bloquear(Long id);
 
     @Query("""
            SELECT c FROM CotaMensal c
-           WHERE (:profissionalId IS NULL OR c.profissional.id = :profissionalId)
+           WHERE (:profissionalId IS NULL OR EXISTS (SELECT p.id FROM Profissional p WHERE p.id=:profissionalId AND p.especialidade=c.especialidade))
              AND (:especialidadeId IS NULL OR c.especialidade.id = :especialidadeId)
              AND (:mes IS NULL OR c.mesReferencia = :mes)
              AND (:ano IS NULL OR c.anoReferencia = :ano)

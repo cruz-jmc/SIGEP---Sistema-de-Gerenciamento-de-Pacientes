@@ -24,9 +24,10 @@ public class CotaMensalMapper {
 
     public CotaMensalResponseDTO toResponseDTO(CotaMensal entity) {
         return new CotaMensalResponseDTO(
+                entity.getConsumo(),
                 entity.getId(),
-                entity.getProfissional().getId(),
-                entity.getProfissional().getNome(),
+                null,
+                null,
                 entity.getEspecialidade().getId(),
                 entity.getEspecialidade().getNome(),
                 entity.getMesReferencia(),

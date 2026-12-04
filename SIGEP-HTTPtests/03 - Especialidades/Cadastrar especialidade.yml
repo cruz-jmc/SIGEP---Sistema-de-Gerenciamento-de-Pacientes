@@ -1,0 +1,48 @@
+info:
+  name: Cadastrar especialidade
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/api/especialidades'
+  body:
+    type: json
+    data: |-
+      {
+        "nome": "Fisioterapia {{execucao}}",
+        "descricao": "Especialidade de demonstração"
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const agora=new Date();
+      bru.setVar("execucao",String(agora.getTime()));
+      const dia=new Date(agora.getTime()+86400000);
+      const iso=d=>d.toISOString().slice(0,10);
+      bru.setVar("hoje",iso(agora));
+      bru.setVar("inicial",iso(dia));
+      bru.setVar("fim",iso(new Date(dia.getTime()+365*86400000)));
+      for(let i=0;i<6;i++){
+        const competencia=new Date(Date.UTC(dia.getUTCFullYear(),dia.getUTCMonth()+i,1));
+        bru.setVar("mes"+i,competencia.getUTCMonth()+1);
+        bru.setVar("ano"+i,competencia.getUTCFullYear());
+      }
+      let cpf=String(agora.getTime()).slice(-9);
+      for(let i=9;i<=10;i++){let soma=0;for(let j=0;j<i;j++)soma+=Number(cpf[j])*(i+1-j);cpf+=soma%11<2?0:11-soma%11;}
+      bru.setVar("cpfDemo",cpf);
+      let base="7"+String(agora.getTime()).slice(-12);
+      for(let i=0;i<10;i++){let s=base+i;let soma=0;for(let j=0;j<14;j++)soma+=Number(s[j])*(15-j);let dig=(11-soma%11)%11;if(dig<10){bru.setVar("cnsDemo",s+dig);break;}}
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("especialidadeId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));

@@ -38,4 +38,5 @@ public class NotificacaoUsuario {
    @ManyToOne
    @JoinColumn(name = "plano_id")
    private PlanoTratamento plano;
+   private Long chaveOcorrencia;
 }

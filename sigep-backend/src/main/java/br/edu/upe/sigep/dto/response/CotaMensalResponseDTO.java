@@ -10,6 +10,9 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CotaMensalResponseDTO {
+    private Integer consumo;
+    public Integer getSaldo() { return qtdCotaLimite - consumo; }
+    public Double getPercentual() { return qtdCotaLimite == 0 ? null : 100.0 * consumo / qtdCotaLimite; }
     private Long id;
     private Long profissionalId;
     private String profissionalNome;

@@ -16,6 +16,16 @@ public interface SolicitacaoAgendamentoRepository extends JpaRepository<Solicita
 
     List<SolicitacaoAgendamento> findByStatusSolicitacao(StatusSolicitacao status);
 
+    @org.springframework.data.jpa.repository.Query("""
+            select s from SolicitacaoAgendamento s
+            where (:autor is null or s.cadastradoPor.id = :autor)
+              and (:paciente is null or s.paciente.id = :paciente)
+              and (:status is null or s.statusSolicitacao = :status)
+              and (:id is null or s.id = :id)
+            order by s.id desc
+            """)
+    List<SolicitacaoAgendamento> consultar(Long autor, Long paciente, StatusSolicitacao status, Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select s from SolicitacaoAgendamento s where s.id = :id")
     java.util.Optional<SolicitacaoAgendamento> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);

@@ -17,6 +17,10 @@ public interface UsuarioService {
 
     UsuarioResponseDTO atualizarFuncionario(Long id, UsuarioAtualizacaoRequestDTO dados);
 
+    void reativarFuncionario(Long id);
+
+    void redefinirSenha(Long id, String senha);
+
     void desativarFuncionario(Long id);
 
     UsuarioResponseDTO atualizarCredenciais(Long coordenadorId, CoordenadorCredenciaisRequestDTO dados);

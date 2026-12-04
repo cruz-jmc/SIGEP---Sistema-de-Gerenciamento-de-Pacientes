@@ -6,38 +6,33 @@ http:
   method: GET
   url: '{{baseUrl}}/api/notificacoes'
   headers:
-    - name: Accept
-      value: application/json
+  - name: Accept
+    value: application/json
   auth: inherit
 runtime:
   scripts:
-    - type: tests
-      code: |-
-        test("HTTP 200 e contrato da demonstração", function () {
-          expect(res.getStatus()).to.equal(200);
-          const dados = res.getBody();
-          bru.setVar("observerCoordenadorId", "2");
-          bru.setVar("observerPlanoId", "1");
-          bru.setVar("observerSessao7Id", "7");
-          bru.setVar("observerSessao8Id", "8");
-          bru.setVar("observerSessao9Id", "9");
-          bru.setVar("observerSessao10Id", "10");
-          bru.setVar("observerDataSessao10", "2026-12-09");
-          for (const chave of ["observerNotificacoesIniciais", "observerAlertaOitavaId",
-              "observerVagasAntes", "observerMensagemVaga", "observerNotificacaoVagaId", "observerLidoEm"]) {
-            bru.deleteVar(chave);
-          }
-          expect(dados).to.be.an("array");
-          const destinatario = Number(bru.getVar("observerCoordenadorId"));
-          expect(destinatario).to.be.greaterThan(0);
-          expect(dados.every(n => n.destinatarioId === destinatario)).to.be.true;
-          const plano = Number(bru.getVar("observerPlanoId"));
-          expect(plano).to.be.greaterThan(0);
-          const alertas = dados.filter(n => n.tipo === "ALERTA_OITAVA_SESSAO" && n.planoId === plano);
-          expect(alertas, "O plano já possui alerta da oitava sessão").to.have.lengthOf(0);
-          expect(dados.every(n => Number.isInteger(n.id) && n.id > 0)).to.be.true;
-          bru.setVar("observerNotificacoesIniciais", JSON.stringify(dados.map(n => n.id)));
-        });
+  - type: tests
+    code: |-
+      test("HTTP 200 e contrato da demonstração", function () {
+        expect(res.getStatus()).to.equal(200);
+        const dados = res.getBody();
+        bru.setVar("observerCoordenadorId",bru.getVar("usuarioId"));
+        bru.setVar("observerPlanoId",bru.getVar("planoId"));
+        for (const chave of ["observerNotificacoesIniciais", "observerAlertaOitavaId",
+            "observerVagasAntes", "observerMensagemVaga", "observerNotificacaoVagaId", "observerLidoEm"]) {
+          bru.deleteVar(chave);
+        }
+        expect(dados).to.be.an("array");
+        const destinatario = Number(bru.getVar("observerCoordenadorId"));
+        expect(destinatario).to.be.greaterThan(0);
+        expect(dados.every(n => n.destinatarioId === destinatario)).to.be.true;
+        const plano = Number(bru.getVar("observerPlanoId"));
+        expect(plano).to.be.greaterThan(0);
+        const alertas = dados.filter(n => n.tipo === "ALERTA_OITAVA_SESSAO" && n.planoId === plano);
+        expect(alertas, "O plano já possui alerta da oitava sessão").to.have.lengthOf(0);
+        expect(dados.every(n => Number.isInteger(n.id) && n.id > 0)).to.be.true;
+        bru.setVar("observerNotificacoesIniciais", JSON.stringify(dados.map(n => n.id)));
+      });
 settings:
   encodeUrl: true
   timeout: 0

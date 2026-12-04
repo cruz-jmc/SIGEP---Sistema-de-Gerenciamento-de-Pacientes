@@ -1,0 +1,29 @@
+info:
+  name: Atualizar profissional
+  type: http
+  seq: 1
+http:
+  method: PUT
+  url: '{{baseUrl}}/api/profissionais/{{profissionalId}}'
+  body:
+    type: json
+    data: |-
+      {
+        "nome": "Joana de demonstração",
+        "conselho": "CREFITO",
+        "registroConselho": "{{execucao}}",
+        "especialidadeId": "{{especialidadeId}}"
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

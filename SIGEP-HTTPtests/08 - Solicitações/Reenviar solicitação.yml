@@ -1,0 +1,24 @@
+info:
+  name: Reenviar solicitação
+  type: http
+  seq: 10
+http:
+  method: PUT
+  url: '{{baseUrl}}/api/solicitacoes/{{solicitacaoId}}/reenviar'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "pacienteId": "{{pacienteId}}",
+        "especialidadeId": "{{especialidadeId}}",
+        "turno": "MANHA",
+        "encaminhadoEm": "{{hoje}}",
+        "dataAtendimentoInicial": "{{inicial}}"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

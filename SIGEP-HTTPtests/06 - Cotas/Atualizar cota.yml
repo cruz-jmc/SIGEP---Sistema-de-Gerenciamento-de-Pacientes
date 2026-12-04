@@ -1,0 +1,23 @@
+info:
+  name: Atualizar cota
+  type: http
+  seq: 3
+http:
+  method: PUT
+  url: '{{baseUrl}}/api/cotas/{{cotaId}}'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "especialidadeId": "{{especialidadeId}}",
+        "mesReferencia": "{{mes0}}",
+        "anoReferencia": "{{ano0}}",
+        "qtdCotaLimite": 24
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

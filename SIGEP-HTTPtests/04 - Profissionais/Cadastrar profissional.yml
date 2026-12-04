@@ -1,0 +1,31 @@
+info:
+  name: Cadastrar profissional
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/api/profissionais'
+  body:
+    type: json
+    data: |-
+      {
+        "nome": "Joana de demonstração",
+        "conselho": "CREFITO",
+        "registroConselho": "{{execucao}}",
+        "especialidadeId": "{{especialidadeId}}"
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+runtime:
+  scripts:
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("profissionalId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,4 +1,12 @@
 services:
+  frontend:
+    build: ./sigep-frontend
+    image: sigep-frontend:dev
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - backend
+
   backend:
     build:
       context: ./sigep-backend
@@ -10,7 +18,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: dev
       SPRING_FLYWAY_ENABLED: ${SPRING_FLYWAY_ENABLED:-true}
-      DB_URL: ${DB_URL:?DB_URL nao definida}
+      DB_URL: jdbc:postgresql://db:5432/sigep
       DB_USERNAME: ${DB_USERNAME:?DB_USERNAME nao definido}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD nao definida}
       SIGEP_ADMIN_NOME: ${SIGEP_ADMIN_NOME}

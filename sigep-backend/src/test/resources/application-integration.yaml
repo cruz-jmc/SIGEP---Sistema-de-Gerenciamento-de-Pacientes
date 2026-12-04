@@ -1,7 +1,7 @@
 spring:
   datasource:
-    url: ${SIGEP_IT_DB_URL}
-    username: ${SIGEP_IT_DB_USER}
+    url: ${SIGEP_IT_DB_URL:jdbc:postgresql://127.0.0.1:5433/sigep_test}
+    username: ${SIGEP_IT_DB_USER:sigep_test}
     password: ${SIGEP_IT_DB_PASSWORD}
   flyway:
     enabled: true

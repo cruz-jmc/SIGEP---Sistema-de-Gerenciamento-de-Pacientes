@@ -25,11 +25,13 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('COORDENADOR','FUNCIONARIO')")
 @RequiredArgsConstructor
 public class AgendamentoSessaoService {
 
     private static final long LIMIAR_ALERTA = 8;
 
+    private final FrequenciaPlano frequencia;
     private final AgendamentoSessaoRepository agendamentoSessaoRepository;
     private final PlanoTratamentoRepository planoTratamentoRepository;
     private final EscalaAtendimentoRepository escalaAtendimentoRepository;
@@ -42,6 +44,7 @@ public class AgendamentoSessaoService {
     private final UsuarioAutenticadoResolver usuarioAutenticadoResolver;
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("denyAll()")
     public AgendamentoSessaoResponseDTO salvar(AgendamentoSessaoRequestDTO dto) {
         if (dto.dataAgendada().isBefore(LocalDate.now())) {
             throw new IllegalArgumentException("A data agendada não pode estar no passado.");
@@ -65,10 +68,7 @@ public class AgendamentoSessaoService {
 
         AgendamentoSessao salvo = agendamentoSessaoRepository.save(agendamento);
 
-        cotaMensalService.decrementarCota(
-                escala.getProfissional().getId(),
-                escala.getEspecialidade().getId(),
-                dto.dataAgendada());
+        cotaMensalService.reservar(salvo, escala.getEspecialidade().getId(), dto.dataAgendada());
 
         return mapper.toResponseDTO(salvo);
     }
@@ -104,7 +104,7 @@ public class AgendamentoSessaoService {
     public AgendamentoSessaoResponseDTO registrarPresenca(Long id, StatusPresenca status) {
         var usuario = usuarioAutenticadoResolver.resolver();
         AgendamentoSessao agendamento = bloquearPlanoESessao(id)
-                .orElseThrow(() -> new RuntimeException("Agendamento não encontrado com o ID: " + id));
+                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Agendamento não encontrado com o ID: " + id));
 
         if (agendamento.getStatus() != StatusSessao.AGENDADA) {
             throw new IllegalStateException("Não é possível registrar presença em sessão cancelada.");
@@ -115,7 +115,16 @@ public class AgendamentoSessaoService {
         if (status == null || status == StatusPresenca.PENDENTE) {
             throw new IllegalArgumentException("Informe um status final de presença.");
         }
-        agendamento.setStatusPresenca(status);
+        if (agendamento.getPlanoTratamento().getStatusPlano()!=br.edu.upe.sigep.enums.StatusTratamento.ATIVO)
+            throw new IllegalStateException("Plano inativo.");
+        frequencia.validarHorario(agendamento,status);
+        if(status==StatusPresenca.COMPARECEU) agendamento.setStatusPresenca(status);
+        else if(status==StatusPresenca.FALTA_PENDENTE_JUSTIFICATIVA || status==StatusPresenca.FALTA_NAO_JUSTIFICADA)
+        {
+            frequencia.registrarFalta(agendamento);
+            frequencia.repor(agendamento,"COMPLEMENTAR",null,usuario.getId());
+        }
+        else throw new IllegalArgumentException("Registre o atestado físico para justificar a falta.");
         agendamento.setPresencaRegistradaPor(usuario);
         agendamento.setPresencaRegistradaEm(LocalDateTime.now());
 
@@ -126,6 +135,12 @@ public class AgendamentoSessaoService {
                         planoId, StatusPresenca.COMPARECEU, StatusSessao.AGENDADA) == LIMIAR_ALERTA) {
             eventPublisher.publishEvent(new SessaoConcluidaEvent(planoId, salvo.getId()));
         }
+        if (status==StatusPresenca.COMPARECEU && agendamentoSessaoRepository.countByPlanoTratamentoIdAndStatusPresencaAndStatus(
+                planoId,status,StatusSessao.AGENDADA)==10) {
+            frequencia.encerrar(salvo.getPlanoTratamento(),br.edu.upe.sigep.enums.StatusTratamento.CONCLUIDO,"Décima presença válida",null);
+        }
+        if(salvo.getPlanoTratamento().getStatusPlano()==br.edu.upe.sigep.enums.StatusTratamento.ATIVO)
+            frequencia.processarPrazo(planoId);
         return mapper.toResponseDTO(salvo);
     }
 
@@ -136,27 +151,21 @@ public class AgendamentoSessaoService {
         }
 
         AgendamentoSessao agendamento = bloquearPlanoESessao(id)
-                .orElseThrow(() -> new RuntimeException("Agendamento não encontrado com o ID: " + id));
+                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Agendamento não encontrado com o ID: " + id));
 
         if (agendamento.getStatus() != StatusSessao.AGENDADA) {
             throw new IllegalStateException("A sessão já foi cancelada.");
         }
-        cotaMensalService.incrementarCota(
-                agendamento.getEscalaAtendimento().getProfissional().getId(),
-                agendamento.getEscalaAtendimento().getEspecialidade().getId(),
-                agendamento.getDataAgendada());
+        if (agendamento.getStatusPresenca()!=StatusPresenca.PENDENTE) throw new IllegalStateException("Sessão com frequência registrada.");
+        cotaMensalService.estornar(agendamento);
         agendamento.setStatus(StatusSessao.CANCELADA);
         agendamento.setMotivoCancelamento(motivo);
         agendamento.setCanceladoEm(LocalDateTime.now());
 
         AgendamentoSessao salva = agendamentoSessaoRepository.save(agendamento);
         dataDisponivelRealocacaoService.disponibilizarVaga(salva);
+        frequencia.repor(salva,"SUBSTITUICAO",null,usuarioAutenticadoResolver.resolver().getId());
         return mapper.toResponseDTO(salva);
-    }
-
-    @Transactional
-    public void deletarPorId(Long id) {
-        bloquearPlanoESessao(id).ifPresent(agendamentoSessaoRepository::delete);
     }
 
     private Optional<AgendamentoSessao> bloquearPlanoESessao(Long id) {
@@ -164,5 +173,11 @@ public class AgendamentoSessaoService {
         return agendamentoSessaoRepository.buscarPlanoId(id)
                 .flatMap(planoTratamentoRepository::bloquearParaContagemDeComparecimentos)
                 .flatMap(planoId -> agendamentoSessaoRepository.findByIdForUpdate(id));
+    }
+    public void atestado(Long id,LocalDate apresentada,String notas,String justificativa,Long autor) {
+        frequencia.atestado(id,apresentada,notas,justificativa,autor);
+    }
+    public void corrigir(Long id,StatusPresenca status,String motivo) {
+        frequencia.corrigir(id,status,motivo,usuarioAutenticadoResolver.resolver().getId());
     }
 }

@@ -16,8 +16,11 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> usuarioAtual(
             Authentication authentication) {
 
+        var principal=(br.edu.upe.sigep.service.UsuarioAutenticado)authentication.getPrincipal();
         return ResponseEntity.ok(
                 Map.of(
+                        "id", principal.id(),
+                        "nome", principal.nome()==null?"":principal.nome(),
                         "email", authentication.getName(),
                         "autenticado", authentication.isAuthenticated(),
                         "permissoes", authentication.getAuthorities()

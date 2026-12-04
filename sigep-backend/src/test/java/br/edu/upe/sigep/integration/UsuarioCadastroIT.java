@@ -44,6 +44,7 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
     @Test
     void persisteCadastroEPermiteLoginAteDesativarMantendoReferencias() throws Exception {
         Usuario coordenador = criarCoordenador();
+        autenticarCoordenador(coordenador);
         var cadastro = service.cadastrarFuncionario(DADOS, coordenador.getId());
         Long id = cadastro.id();
         transacoes.executeWithoutResult(status -> {
@@ -63,6 +64,7 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
         var sessao = entrar(EMAIL, SENHA, "/");
         mvc.perform(get("/api/auth/me").session(sessao)).andExpect(status().isOk());
 
+        autenticarCoordenador(coordenador);
         service.atualizarFuncionario(id, new UsuarioAtualizacaoRequestDTO("Outro nome", EMAIL));
         var sessaoCoordenador = entrar(coordenador.getEmail(), SENHA, "/");
         assertNotEquals(sessao.getId(), sessaoCoordenador.getId());
@@ -72,20 +74,23 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ativo").value(false));
         assertFalse(sessao.isInvalid());
+        autenticarCoordenador(coordenador);
         assertFalse(service.buscarPorId(id).ativo());
         assertEquals("Outro nome", service.buscarPorId(id).nome());
         assertEquals(coordenador.getId(), service.buscarPorId(id).criadoPorId());
         assertEquals(id, jdbc.queryForObject(
                 "select usuario_id from auditoria where acao = 'TESTE_CRUD_USUARIO'", Long.class));
 
-        mvc.perform(get("/api/auth/me").session(sessao)).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/api/auth/me").session(sessao)).andExpect(status().isUnauthorized());
         assertTrue(sessao.isInvalid());
         entrar(EMAIL, SENHA, "/login?error");
     }
 
     @Test
     void reverteCadastroAposFalhaNaTransacao() {
-        Long coordenadorId = criarCoordenador().getId();
+        Usuario coordenador = criarCoordenador();
+        autenticarCoordenador(coordenador);
+        Long coordenadorId = coordenador.getId();
         assertThrows(IllegalStateException.class, () -> transacoes.executeWithoutResult(status -> {
             service.cadastrarFuncionario(DADOS, coordenadorId);
             assertTrue(usuarios.findByEmail(EMAIL).isPresent());
@@ -98,7 +103,9 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
 
     @Test
     void protegeUnicidadeDeEmailECoordenadorNoBanco() {
-        Long coordenadorId = criarCoordenador().getId();
+        Usuario coordenador = criarCoordenador();
+        autenticarCoordenador(coordenador);
+        Long coordenadorId = coordenador.getId();
         service.cadastrarFuncionario(DADOS, coordenadorId);
         assertThrows(EmailJaCadastradoException.class, () -> service.cadastrarFuncionario(DADOS, coordenadorId));
         assertThrows(DataIntegrityViolationException.class, () -> inserirUsuario("FUNCIONARIO@SIGEP.EXAMPLE", "FUNCIONARIO"));
@@ -109,6 +116,7 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
     @Test
     void atualizaCoordenadorSemAlterarChavesERevogaSessoesMesmoComEmailIgual() throws Exception {
         Usuario coordenador = criarCoordenador();
+        autenticarCoordenador(coordenador);
         long id = coordenador.getId();
         var criadoEm = service.buscarPorId(id).criadoEm();
         var funcionario = service.cadastrarFuncionario(DADOS, id);
@@ -131,6 +139,7 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
         assertTrue(sessaoDaTroca.isInvalid());
         assertFalse(sessao.isInvalid());
 
+        autenticarCoordenador(usuarios.findById(id).orElseThrow());
         var atualizado = service.buscarPorId(id);
         assertEquals(id, atualizado.id());
         assertEquals(COORDENADOR, atualizado.perfil());
@@ -138,18 +147,32 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
         assertEquals(criadoEm, atualizado.criadoEm());
         assertEquals(id, service.buscarPorId(funcionario.id()).criadoPorId());
 
-        mvc.perform(get("/api/auth/me").session(sessao)).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/api/auth/me").session(sessao)).andExpect(status().isUnauthorized());
         assertTrue(sessao.isInvalid());
         entrar(coordenador.getEmail(), SENHA, "/login?error");
         var novaSessao = entrar(coordenador.getEmail(), novaSenha, "/");
         mvc.perform(get("/api/auth/me").session(novaSessao)).andExpect(status().isOk());
 
         var outroEmail = "nova-coordenacao@sigep.example";
+        autenticarCoordenador(usuarios.findById(id).orElseThrow());
         service.atualizarCredenciais(id, new CoordenadorCredenciaisRequestDTO(
                 atualizado.nome(), outroEmail, novaSenha, SENHA));
         assertTrue(usuarios.findByEmail(coordenador.getEmail()).isEmpty());
         assertEquals(id, usuarios.findByEmail(outroEmail).orElseThrow().getId());
         assertEquals(id, service.buscarPorId(funcionario.id()).criadoPorId());
+    }
+
+    private void autenticarCoordenador(Usuario coordenador) {
+        var principal = new br.edu.upe.sigep.service.UsuarioAutenticado(coordenador);
+        var contexto = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        contexto.setAuthentication(org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+                .authenticated(principal, null, principal.getAuthorities()));
+        org.springframework.security.core.context.SecurityContextHolder.setContext(contexto);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void encerrarContexto() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
     }
 
     private void inserirUsuario(String email, String perfil) {
@@ -163,7 +186,7 @@ class UsuarioCadastroIT extends IntegracaoUsuarios {
         return (MockHttpSession) mvc.perform(post("/api/auth/login").with(csrf())
                         .contentType(APPLICATION_FORM_URLENCODED)
                         .param("email", email).param("password", senha))
-                .andExpect(status().isFound()).andExpect(redirectedUrl(destino))
+                .andExpect(status().is(destino.equals("/") ? 200 : 401))
                 .andReturn().getRequest().getSession(false);
     }
 

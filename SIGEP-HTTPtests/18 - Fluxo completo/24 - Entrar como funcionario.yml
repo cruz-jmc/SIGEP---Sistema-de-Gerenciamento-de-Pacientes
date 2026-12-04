@@ -1,0 +1,22 @@
+info:
+  name: Entrar como funcionario
+  type: http
+  seq: 24
+http:
+  method: POST
+  url: '{{baseUrl}}/api/auth/login'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: form-urlencoded
+    data:
+    - name: email
+      value: '{{funcionarioEmail}}'
+    - name: password
+      value: '{{funcionarioSenha}}'
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200", () => expect(res.getStatus()).to.equal(200));

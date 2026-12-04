@@ -1,0 +1,32 @@
+info:
+  name: Criar escala SEGUNDA
+  type: http
+  seq: 10
+http:
+  method: POST
+  url: '{{baseUrl}}/api/escalas'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "especialidadeId": "{{especialidadeId}}",
+        "profissionalId": "{{profissionalId}}",
+        "grupo": "GRUPO_A",
+        "diaSemana": "SEGUNDA",
+        "turno": "MANHA",
+        "horaInicio": "08:00",
+        "horaFim": "12:00",
+        "vigenciaInicio": "{{hoje}}",
+        "vigenciaFim": "{{fim}}",
+        "pacientesPorTurno": 4
+      }
+runtime:
+  scripts:
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("escalaId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));

@@ -50,4 +50,11 @@ public interface EscalaAtendimentoRepository extends JpaRepository<EscalaAtendim
             @Param("grupo") Grupos grupo,
             @Param("diaSemana") DiaSemana diaSemana,
             @Param("data") LocalDate data);
+    @Query(value = """
+            select exists(select from agendamento_sessao where escala_atendimento_id=:id
+              and (not :pendentes or (status='AGENDADA' and status_presenca='PENDENTE')))
+            or exists(select from data_disponivel_realocacao where escala_atendimento_id=:id
+              and (not :pendentes or status='DISPONIVEL'))
+            """, nativeQuery=true)
+    boolean possuiVinculo(Long id, boolean pendentes);
 }

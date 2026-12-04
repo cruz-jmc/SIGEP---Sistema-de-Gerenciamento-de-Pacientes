@@ -1,0 +1,31 @@
+info:
+  name: Cadastrar cota mensal
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/api/cotas-mensais'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "especialidadeId": "{{especialidadeId}}",
+        "mesReferencia": "{{mes0}}",
+        "anoReferencia": "{{ano0}}",
+        "qtdCotaLimite": 20
+      }
+  auth: inherit
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("cotaId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));

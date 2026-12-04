@@ -18,11 +18,13 @@ import java.time.LocalDateTime;
 @Setter
 @Getter
 public class SolicitacaoAgendamento {
+    private LocalDate encaminhadoEm;
+    private String turno;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private Grupos grupo;
     @Column(name = "data_agendamento_inicial", nullable = false)
     private LocalDate dataAtendimentoInicial;

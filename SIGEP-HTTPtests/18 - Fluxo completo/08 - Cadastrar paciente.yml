@@ -1,0 +1,29 @@
+info:
+  name: Cadastrar paciente
+  type: http
+  seq: 8
+http:
+  method: POST
+  url: '{{baseUrl}}/api/pacientes'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "nomeCompleto": "Paciente de demonstração",
+        "cpf": "{{cpfDemo}}",
+        "cartaoSus": "{{cnsDemo}}",
+        "dataNascimento": "2000-01-10",
+        "telefone": "81900000000",
+        "endereco": "Endereço fictício",
+        "ubsOrigem": "UBS de demonstração"
+      }
+runtime:
+  scripts:
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("pacienteId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));

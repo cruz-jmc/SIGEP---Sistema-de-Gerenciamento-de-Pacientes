@@ -1,0 +1,22 @@
+info:
+  name: Listar sessões de um plano
+  type: http
+http:
+  method: GET
+  url: '{{baseUrl}}/api/agendamentos-sessoes/plano/{{planoId}}'
+  auth: inherit
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: after-response
+    code: |-
+      if(res.getStatus()===200) for(const s of res.getBody()){
+          bru.setVar("observerSessao"+s.numeroSessao+"Id",s.id);
+          if(s.numeroSessao===10)bru.setVar("observerDataSessao10",s.dataAgendada);
+      }
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

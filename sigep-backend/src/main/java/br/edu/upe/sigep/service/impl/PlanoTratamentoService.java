@@ -15,9 +15,12 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('COORDENADOR','FUNCIONARIO')")
 @RequiredArgsConstructor
 public class PlanoTratamentoService {
 
+    private final FrequenciaPlano frequencia;
+    private final br.edu.upe.sigep.service.UsuarioAutenticadoResolver usuario;
     private final PlanoTratamentoRepository planoTratamentoRepository;
     private final PlanoTratamentoMapper mapper;
     private final AgendamentoSessaoRepository agendamentoSessaoRepository;
@@ -51,32 +54,10 @@ public class PlanoTratamentoService {
     }
 
     @Transactional
-    public PlanoTratamentoResponseDTO concluirPlano(Long id) {
-        PlanoTratamento plano = planoTratamentoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Plano de tratamento não encontrado com ID: " + id));
-
-        validarAtivo(plano);
-        if (agendamentoSessaoRepository.countByPlanoTratamentoIdAndStatusPresenca(
-                id, StatusPresenca.COMPARECEU) < 10) {
-            throw new IllegalStateException("O plano só pode ser concluído após dez comparecimentos.");
-        }
-        plano.setStatusPlano(StatusTratamento.CONCLUIDO);
-        return mapper.toResponseDTO(planoTratamentoRepository.save(plano));
-    }
-
-    @Transactional
-    public PlanoTratamentoResponseDTO cancelarPlano(Long id) {
-        PlanoTratamento plano = planoTratamentoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Plano de tratamento não encontrado com ID: " + id));
-
-        validarAtivo(plano);
-        plano.setStatusPlano(StatusTratamento.CANCELADO_ABSENTEISMO);
-        return mapper.toResponseDTO(planoTratamentoRepository.save(plano));
-    }
-
-    private void validarAtivo(PlanoTratamento plano) {
-        if (plano.getStatusPlano() != StatusTratamento.ATIVO) {
-            throw new IllegalStateException("Apenas planos ativos podem ser encerrados.");
-        }
+    public PlanoTratamentoResponseDTO cancelarPlano(Long id, String motivo) {
+        planoTratamentoRepository.bloquearParaContagemDeComparecimentos(id).orElseThrow(jakarta.persistence.EntityNotFoundException::new);
+        var plano=planoTratamentoRepository.findById(id).orElseThrow();
+        frequencia.encerrar(plano,StatusTratamento.CANCELADO_MANUAL,motivo,usuario.resolver().getId());
+        return mapper.toResponseDTO(plano);
     }
 }

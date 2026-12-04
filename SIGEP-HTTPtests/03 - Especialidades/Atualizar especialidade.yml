@@ -1,0 +1,27 @@
+info:
+  name: Atualizar especialidade
+  type: http
+  seq: 1
+http:
+  method: PUT
+  url: '{{baseUrl}}/api/especialidades/{{especialidadeId}}'
+  body:
+    type: json
+    data: |-
+      {
+        "nome": "Fisioterapia",
+        "descricao": "Atendimento fisioterapeutico especializado"
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

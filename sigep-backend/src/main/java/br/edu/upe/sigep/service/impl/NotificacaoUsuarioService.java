@@ -30,7 +30,7 @@ public class NotificacaoUsuarioService {
 
     @Transactional
     public void criar(Long destinatarioId, TipoNotificacao tipo, String mensagem, Long planoId) {
-        persistirNotificacao(destinatarioId, tipo, mensagem, planoId);
+        persistirNotificacao(destinatarioId, tipo, mensagem, planoId,null);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -40,11 +40,11 @@ public class NotificacaoUsuarioService {
             return;
         }
         for (Long destinatarioId : new LinkedHashSet<>(destinatarios)) {
-            persistirNotificacao(destinatarioId, tipo, mensagem, planoId);
+            persistirNotificacao(destinatarioId, tipo, mensagem, planoId,chaveOcorrencia);
         }
     }
 
-    private void persistirNotificacao(Long destinatarioId, TipoNotificacao tipo, String mensagem, Long planoId) {
+    private void persistirNotificacao(Long destinatarioId, TipoNotificacao tipo, String mensagem, Long planoId,Long chaveOcorrencia) {
         if (destinatarioId == null) {
             throw new IllegalArgumentException("O destinatário é obrigatório.");
         }
@@ -62,6 +62,7 @@ public class NotificacaoUsuarioService {
 
         var notificacao = new NotificacaoUsuario();
         notificacao.setTipo(tipo);
+        notificacao.setChaveOcorrencia(chaveOcorrencia);
         notificacao.setMensagem(mensagem);
         notificacao.setDestinatario(destinatario);
         notificacao.setPlano(plano);
@@ -71,7 +72,14 @@ public class NotificacaoUsuarioService {
         notificacoes.save(notificacao);
     }
 
+    @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated() and #destinatario == principal.id()")
+    public void excluir(Long id, Long destinatario) {
+        if (notificacoes.excluirPropria(id,destinatario)==0) throw new NotificacaoNaoEncontradaException();
+    }
+
     @Transactional(readOnly = true)
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated() and #destinatarioId == principal.id()")
     public List<NotificacaoUsuarioResponseDTO> listarPorDestinatario(Long destinatarioId) {
         return notificacoes.findByDestinatarioIdOrderByCriadaEmDescIdDesc(destinatarioId)
                 .stream()
@@ -80,6 +88,7 @@ public class NotificacaoUsuarioService {
     }
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated() and #destinatarioId == principal.id()")
     public NotificacaoUsuarioResponseDTO marcarComoLida(Long id, Long destinatarioId) {
         var lidoEm = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
         notificacoes.marcarComoLidaSeNaoLida(id, destinatarioId, lidoEm);

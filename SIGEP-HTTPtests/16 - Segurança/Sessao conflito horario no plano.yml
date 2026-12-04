@@ -1,0 +1,28 @@
+info:
+  name: Sessao conflito horario no plano
+  type: http
+http:
+  method: POST
+  url: '{{baseUrl}}/api/agendamentos-sessoes'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "planoTratamentoId": "{{planoId}}",
+        "escalaAtendimentoId": "{{escalaId}}",
+        "numeroSessao": 2,
+        "dataAgendada": "{{inicial}}"
+      }
+  auth: inherit
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 403", () => expect(res.getStatus()).to.equal(403));

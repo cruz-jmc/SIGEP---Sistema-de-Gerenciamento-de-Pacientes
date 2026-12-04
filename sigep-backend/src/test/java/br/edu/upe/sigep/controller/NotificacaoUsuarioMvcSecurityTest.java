@@ -157,11 +157,9 @@ class NotificacaoUsuarioMvcSecurityTest {
     @Test
     void bloqueiaGetEPatchAnonimos() throws Exception {
         mvc.perform(get(ROTA))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
         mvc.perform(patch(ROTA + "/{id}/lida", NOTIFICACAO_PROPRIA).with(obterCsrf()))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
         verifyNoInteractions(notificacoes);
     }
 
@@ -193,8 +191,7 @@ class NotificacaoUsuarioMvcSecurityTest {
         usuario.setRevisaoCredenciais(usuario.getRevisaoCredenciais() + 1);
 
         mvc.perform(get(ROTA).session(sessao))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
         assertThat(sessao.isInvalid()).isTrue();
         verifyNoInteractions(notificacoes);
     }
@@ -212,7 +209,7 @@ class NotificacaoUsuarioMvcSecurityTest {
     }
 
     private static Stream<HttpMethod> metodosBloqueados() {
-        return Stream.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE);
+        return Stream.of(HttpMethod.POST, HttpMethod.PUT);
     }
 
     private Usuario configurarUsuario(PerfilUsuario perfil) {
@@ -232,8 +229,7 @@ class NotificacaoUsuarioMvcSecurityTest {
                         .contentType(APPLICATION_FORM_URLENCODED)
                         .param("email", usuario.getEmail())
                         .param("password", SENHA))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/"))
+                .andExpect(status().isOk())
                 .andReturn().getRequest().getSession(false);
         assertThat(sessao).isInstanceOf(MockHttpSession.class);
         return (MockHttpSession) sessao;

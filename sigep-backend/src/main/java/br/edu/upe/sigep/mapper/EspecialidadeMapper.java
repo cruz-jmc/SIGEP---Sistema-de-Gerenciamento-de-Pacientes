@@ -22,6 +22,7 @@ public final class EspecialidadeMapper {
                 entidade.getId(),
                 entidade.getNome(),
                 entidade.getDescricao(),
+                entidade.getLimiteComplementares(),
                 entidade.isAtivo());
     }
 }

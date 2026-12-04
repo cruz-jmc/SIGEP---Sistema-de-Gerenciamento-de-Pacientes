@@ -1,0 +1,26 @@
+info:
+  name: Cancelar uma sessão
+  type: http
+  seq: 1
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/agendamentos-sessoes/{{sessaoId}}/cancelar'
+  body:
+    type: json
+    data: |-
+      {
+        "motivo": "Paciente apresentou faltas recorrentes sem justificativa."
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

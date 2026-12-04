@@ -1,0 +1,32 @@
+info:
+  name: 05 - Login do funcionário
+  type: http
+  seq: 5
+http:
+  method: POST
+  url: '{{baseUrl}}/api/auth/login'
+  headers:
+  - name: Accept
+    value: application/json
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  - name: Content-Type
+    value: application/x-www-form-urlencoded
+  body:
+    type: form-urlencoded
+    data:
+    - name: email
+      value: '{{funcionarioEmail}}'
+    - name: password
+      value: '{{funcionarioSenha}}'
+  auth: none
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200", () => expect(res.getStatus()).to.equal(200));
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -15,11 +15,12 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('COORDENADOR','FUNCIONARIO')")
 @RequiredArgsConstructor
 public class ProfissionalService {
     private final ProfissionalRepository profissionalRepository;
     private final EspecialidadeRepository especialidadeRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final br.edu.upe.sigep.service.UsuarioAutenticadoResolver autenticado;
 
     @Transactional
     public Profissional cadastrar(Profissional profissional) {
@@ -27,13 +28,13 @@ public class ProfissionalService {
         if (profissional.getId() != null) {
             throw new IllegalArgumentException("O ID não deve ser informado no cadastro.");
         }
-        if (profissionalRepository.existsByRegistroConselho(profissional.getRegistroConselho())) {
+        if (profissionalRepository.existsByConselhoAndRegistroConselho(profissional.getConselho(), profissional.getRegistroConselho())) {
             throw new IllegalArgumentException("Registro do conselho já cadastrado.");
         }
         profissional.setEspecialidade(resolverEspecialidade(profissional.getEspecialidade()));
         profissional.setAtivo(true);
         profissional.setCriadoEm(LocalDateTime.now());
-        profissional.setCadastradoPor(resolverCadastrador(profissional.getCadastradoPor()));
+        profissional.setCadastradoPor(autenticado.resolver());
         return profissionalRepository.save(profissional);
     }
 
@@ -65,8 +66,12 @@ public class ProfissionalService {
         Profissional existente = profissionalRepository.findById(profissional.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Profissional não encontrado."));
         validar(profissional);
-        if (profissionalRepository.existsByRegistroConselhoAndIdNot(profissional.getRegistroConselho(), profissional.getId())) {
+        if (profissionalRepository.existsByConselhoAndRegistroConselhoAndIdNot(profissional.getConselho(), profissional.getRegistroConselho(), profissional.getId())) {
             throw new IllegalArgumentException("Registro do conselho já cadastrado.");
+        }
+        if (!existente.getEspecialidade().getId().equals(profissional.getEspecialidade().getId())
+                && profissionalRepository.temVinculos(existente.getId(), false)) {
+            throw new IllegalStateException("A especialidade histórica do profissional deve ser preservada.");
         }
         existente.setEspecialidade(resolverEspecialidade(profissional.getEspecialidade()));
         existente.setNome(profissional.getNome());
@@ -79,6 +84,7 @@ public class ProfissionalService {
     public Profissional alterarAtivo(Long id, boolean ativo) {
         Profissional profissional = profissionalRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Profissional não encontrado."));
+        if (!ativo && profissionalRepository.temVinculos(id, true)) throw new IllegalStateException("Profissional possui vínculo ativo.");
         profissional.setAtivo(ativo);
         return profissionalRepository.save(profissional);
     }
@@ -90,6 +96,8 @@ public class ProfissionalService {
         if (p.getEspecialidade() == null || p.getEspecialidade().getId() == null) {
             throw new IllegalArgumentException("A especialidade do profissional é obrigatória.");
         }
+        p.setConselho(p.getConselho().strip().toUpperCase(java.util.Locale.ROOT));
+        p.setRegistroConselho(p.getRegistroConselho().strip().toUpperCase(java.util.Locale.ROOT));
         validarTamanho(p.getNome(), 200, "Nome");
         validarTamanho(p.getConselho(), 200, "Conselho");
         validarTamanho(p.getRegistroConselho(), 50, "RegistroConselho");
@@ -102,13 +110,6 @@ public class ProfissionalService {
             throw new IllegalArgumentException("Não é possível vincular profissional a uma especialidade inativa.");
         }
         return especialidade;
-    }
-
-    private Usuario resolverCadastrador(Usuario informado) {
-        if (informado == null) return null;
-        if (informado.getId() == null) throw new IllegalArgumentException("Informe o ID do usuário cadastrador.");
-        return usuarioRepository.findById(informado.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Usuário cadastrador não encontrado."));
     }
 
     private void validarTamanho(String valor, int limite, String campo) {

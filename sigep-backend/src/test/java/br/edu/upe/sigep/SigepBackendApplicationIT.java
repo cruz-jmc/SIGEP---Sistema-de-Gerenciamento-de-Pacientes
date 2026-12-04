@@ -31,13 +31,13 @@ class SigepBackendApplicationIT extends IntegracaoUsuarios {
     @Test
     void contextLoads() {
         assertTrue(entityManagerFactory.isOpen());
-        assertEquals("sigep_integration", jdbc.queryForObject("select current_database()", String.class));
+        assertEquals("sigep_test", jdbc.queryForObject("select current_database()", String.class));
         assertSame(jdbc.getDataSource(), flyway.getConfiguration().getDataSource());
         var versoesAplicadas = Arrays.stream(flyway.info().applied())
                 .filter(migracao -> migracao.getVersion() != null)
                 .map(migracao -> migracao.getVersion().getVersion())
                 .toList();
-        assertEquals(List.of("1", "2", "4", "5", "6", "7"), versoesAplicadas);
+        assertEquals(List.of("1", "2", "4", "5", "6", "7", "8"), versoesAplicadas);
         flyway.validate();
     }
 

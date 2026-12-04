@@ -20,4 +20,7 @@ public class EscalaAtendimentoResponseDTO {
     private String profissionalNome;
     private Long especialidadeId;
     private String especialidadeNome;
+    private String turno;
+    private java.time.LocalTime horaInicio;
+    private java.time.LocalTime horaFim;
 }

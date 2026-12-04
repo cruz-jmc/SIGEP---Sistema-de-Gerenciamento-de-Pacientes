@@ -6,35 +6,34 @@ http:
   method: PATCH
   url: '{{baseUrl}}/api/agendamentos-sessoes/{{observerSessao10Id}}/cancelar'
   headers:
-    - name: Accept
-      value: application/json
-    - name: X-XSRF-TOKEN
-      value: '{{csrfToken}}'
-    - name: Content-Type
-      value: application/json
+  - name: Accept
+    value: application/json
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  - name: Content-Type
+    value: application/json
   body:
     type: json
-    data: |-
-      {"motivo": "Cancelamento para demonstração do Observer."}
+    data: '{"motivo": "Cancelamento para demonstração do Observer."}'
   auth: inherit
 runtime:
   scripts:
-    - type: tests
-      code: |-
-        test("HTTP 200 e contrato da demonstração", function () {
-          expect(res.getStatus()).to.equal(200);
-          const dados = res.getBody();
-          expect(dados.id).to.equal(Number(bru.getVar("observerSessao10Id")));
-          expect(dados.planoTratamentoId).to.equal(Number(bru.getVar("observerPlanoId")));
-          expect(dados.dataAgendada).to.equal(bru.getVar("observerDataSessao10"));
-          expect(dados.status).to.equal("CANCELADA");
-          expect(dados.statusPresenca).to.equal("PENDENTE");
-          expect(dados.motivoCancelamento).to.equal("Cancelamento para demonstração do Observer.");
-          expect(dados.canceladoEm).to.be.a("string").and.not.be.empty;
-          expect(Number.isInteger(dados.escalaAtendimentoId) && dados.escalaAtendimentoId > 0).to.be.true;
-          const data = dados.dataAgendada.split("-").reverse().join("/");
-          bru.setVar("observerMensagemVaga", `Há uma vaga para realocação em ${data} na escala ${dados.escalaAtendimentoId}.`);
-        });
+  - type: tests
+    code: |-
+      test("HTTP 200 e contrato da demonstração", function () {
+        expect(res.getStatus()).to.equal(200);
+        const dados = res.getBody();
+        expect(dados.id).to.equal(Number(bru.getVar("observerSessao10Id")));
+        expect(dados.planoTratamentoId).to.equal(Number(bru.getVar("observerPlanoId")));
+        expect(dados.dataAgendada).to.equal(bru.getVar("observerDataSessao10"));
+        expect(dados.status).to.equal("CANCELADA");
+        expect(dados.statusPresenca).to.equal("PENDENTE");
+        expect(dados.motivoCancelamento).to.equal("Cancelamento para demonstração do Observer.");
+        expect(dados.canceladoEm).to.be.a("string").and.not.be.empty;
+        expect(Number.isInteger(dados.escalaAtendimentoId) && dados.escalaAtendimentoId > 0).to.be.true;
+        const data = dados.dataAgendada.split("-").reverse().join("/");
+        bru.setVar("observerMensagemVaga", `Há uma vaga para realocação em ${data} na escala ${dados.escalaAtendimentoId}.`);
+      });
 settings:
   encodeUrl: true
   timeout: 0

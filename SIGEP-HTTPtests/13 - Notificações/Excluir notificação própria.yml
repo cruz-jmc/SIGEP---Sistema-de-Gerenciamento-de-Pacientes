@@ -1,0 +1,14 @@
+info:
+  name: Excluir notificação própria
+  type: http
+  seq: 12
+http:
+  method: DELETE
+  url: '{{baseUrl}}/api/notificacoes/{{notificacaoId}}'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204", () => expect(res.getStatus()).to.equal(204));

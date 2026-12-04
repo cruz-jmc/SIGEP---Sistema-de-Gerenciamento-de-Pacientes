@@ -1,0 +1,33 @@
+info:
+  name: Criar solicitacao
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/api/solicitacoes'
+  body:
+    type: json
+    data: |-
+      {
+        "pacienteId": "{{pacienteId}}",
+        "especialidadeId": "{{especialidadeId}}",
+        "profissionalId": "{{profissionalId}}",
+        "encaminhadoEm": "{{hoje}}",
+        "dataAtendimentoInicial": "{{inicial}}",
+        "turno": "MANHA"
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+runtime:
+  scripts:
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("solicitacaoId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

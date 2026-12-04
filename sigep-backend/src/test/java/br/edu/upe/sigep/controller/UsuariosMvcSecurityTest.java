@@ -159,6 +159,7 @@ class UsuariosMvcSecurityTest {
 
     @MockitoBean
     private PlanoTratamentoService planoTratamentoService;
+    @MockitoBean private br.edu.upe.sigep.service.impl.ReativacaoPlano reativacao;
 
     @MockitoBean
     private AgendamentoSessaoService agendamentoSessaoService;
@@ -262,8 +263,7 @@ class UsuariosMvcSecurityTest {
             String rota) throws Exception {
 
         mvc.perform(get(rota))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(
                 pacienteService,
@@ -383,7 +383,7 @@ class UsuariosMvcSecurityTest {
         var sessao = autenticar();
 
         mvc.perform(get(rota).session(sessao))
-                .andExpect(status().isOk());
+                .andExpect(status().is(rota.equals("/api/solicitacoes/pendentes") && perfil == FUNCIONARIO ? 403 : 200));
     }
 
     @Test
@@ -399,8 +399,7 @@ class UsuariosMvcSecurityTest {
     @Test
     void deveRedirecionarCadastroAnonimoMesmoComCsrfValido() throws Exception {
         mvc.perform(cadastro().with(obterCsrf().enviar()))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(usuarioService);
     }
@@ -490,13 +489,13 @@ class UsuariosMvcSecurityTest {
     }
 
     @Test
-    void deveResponderBadRequestQuandoUsuarioNaoExiste() throws Exception {
+    void deveResponder404QuandoUsuarioNaoExiste() throws Exception {
         configurarUsuario(COORDENADOR, true);
         when(usuarioService.buscarPorId(99L))
-                .thenThrow(new IllegalArgumentException("Usuário não encontrado: 99"));
+                .thenThrow(new jakarta.persistence.EntityNotFoundException("Usuário não encontrado: 99"));
 
         mvc.perform(get(USUARIOS + "/99").session(autenticar()))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.erro").value("Usuário não encontrado: 99"));
     }
 
@@ -548,8 +547,7 @@ class UsuariosMvcSecurityTest {
     @ValueSource(strings = {ME, USUARIOS, USUARIOS + "/8"})
     void deveRedirecionarConsultaAnonimaParaLogin(String rota) throws Exception {
         mvc.perform(get(rota))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -580,14 +578,12 @@ class UsuariosMvcSecurityTest {
         CsrfEmitido csrf = obterCsrf();
 
         mvc.perform(post(LOGOUT).session(sessao).with(csrf.enviar()))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login?logout"))
+                .andExpect(status().isOk())
                 .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
         assertTrue(sessao.isInvalid());
 
         mvc.perform(get(ME).cookie(csrf.cookie()))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -636,11 +632,11 @@ class UsuariosMvcSecurityTest {
             mvc.perform(patch(rota + "/decrementar").session(sessao).with(csrf.enviar())
                             .param("especialidadeId", "1")
                             .param("data", "2026-11-21"))
-                    .andExpect(status().isNoContent());
+                    .andExpect(status().isForbidden());
         }
 
         verify(pacienteService).inativar(1L);
-        verify(cotaMensalService, times(2)).decrementarCota(1L, LocalDate.of(2026, 11, 21));
+        verifyNoInteractions(cotaMensalService);
     }
 
     @ParameterizedTest
@@ -659,7 +655,7 @@ class UsuariosMvcSecurityTest {
                 }
                 """;
         var cota = new CotaMensalResponseDTO(
-                1L, 1L, "Profissional Teste", 2L, "Especialidade Teste",
+                0, 1L, 1L, "Profissional Teste", 2L, "Especialidade Teste",
                 (short) 11, (short) 2026, 20
         );
 
@@ -672,6 +668,13 @@ class UsuariosMvcSecurityTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(1));
 
+            if (perfil == FUNCIONARIO) {
+                mvc.perform(post(rota).session(sessao).with(csrf.enviar())
+                        .contentType(APPLICATION_JSON).content(dadosCota)).andExpect(status().isForbidden());
+                mvc.perform(put(rota + "/1").session(sessao).with(csrf.enviar())
+                        .contentType(APPLICATION_JSON).content(dadosCota)).andExpect(status().isForbidden());
+                continue;
+            }
             mvc.perform(post(rota).session(sessao).with(csrf.enviar())
                             .contentType(APPLICATION_JSON).content(dadosCota))
                     .andExpect(status().isCreated())
@@ -724,6 +727,7 @@ class UsuariosMvcSecurityTest {
                   "grupo": "%s",
                   "diaSemana": "%s",
                   "vigenciaInicio": "2026-11-01",
+                  "turno":"MANHA","horaInicio":"08:00","horaFim":"12:00",
                   "vigenciaFim": "2026-11-30",
                   "pacientesPorTurno": 10,
                   "profissionalId": 1,
@@ -759,9 +763,9 @@ class UsuariosMvcSecurityTest {
         var csrf = obterCsrf();
 
         mvc.perform(put("/api/escalas/1").with(csrf.enviar()))
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
         mvc.perform(patch("/api/realocacoes/1/realocar").with(csrf.enviar()))
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(escalaService, realocacaoService);
     }
@@ -819,10 +823,10 @@ class UsuariosMvcSecurityTest {
 
     @Test
     void deveExigirSessaoNasRotasDeNegocio() throws Exception {
-        mvc.perform(get("/api/pacientes")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/api/pacientes")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/pacientes/1").with(obterCsrf().enviar()))
-                .andExpect(redirectedUrl("/login"));
-        mvc.perform(get("/api/cotas")).andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/cotas")).andExpect(status().isUnauthorized());
         verifyNoInteractions(cotaMensalService);
         verifyNoInteractions(pacienteService);
     }
@@ -882,22 +886,22 @@ class UsuariosMvcSecurityTest {
     }
 
     @Test
-    void deveRetornar400ParaAtualizacaoEDesativacaoDeIdInexistente() throws Exception {
+    void deveRetornar404ParaAtualizacaoEDesativacaoDeIdInexistente() throws Exception {
         configurarUsuario(COORDENADOR, true);
         var sessao = autenticar();
         var csrf = obterCsrf();
         when(usuarioService.atualizarFuncionario(eq(99L), any()))
-                .thenThrow(new IllegalArgumentException("Usuário não encontrado: 99"));
-        doThrow(new IllegalArgumentException("Usuário não encontrado: 99"))
+                .thenThrow(new jakarta.persistence.EntityNotFoundException("Usuário não encontrado: 99"));
+        doThrow(new jakarta.persistence.EntityNotFoundException("Usuário não encontrado: 99"))
                 .when(usuarioService).desativarFuncionario(99L);
 
         mvc.perform(put(USUARIOS + "/99").session(sessao).with(csrf.enviar())
                         .contentType(APPLICATION_JSON).content("""
                                 {"nome":"Nome","email":"teste@sigep.example"}
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isNotFound());
         mvc.perform(delete(USUARIOS + "/99").session(sessao).with(csrf.enviar()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -943,7 +947,7 @@ class UsuariosMvcSecurityTest {
                 .andExpect(jsonPath("$.novaSenha").doesNotHaveJsonPath());
         assertTrue(sessao.isInvalid());
         mvc.perform(get(ME).session(outraSessao))
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
         assertTrue(outraSessao.isInvalid());
     }
 
@@ -1012,7 +1016,7 @@ class UsuariosMvcSecurityTest {
         funcionario.setAtivo(false);
 
         mvc.perform(delete("/api/pacientes/1").session(sessao).with(obterCsrf().enviar()))
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
         assertTrue(sessao.isInvalid());
         verifyNoInteractions(pacienteService);
     }
@@ -1050,8 +1054,7 @@ class UsuariosMvcSecurityTest {
 
     private MockHttpSession autenticar() throws Exception {
         MockHttpSession sessao = (MockHttpSession) mvc.perform(login(SENHA).with(obterCsrf().enviar()))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/"))
+                .andExpect(status().isOk())
                 .andExpect(cookie().maxAge("XSRF-TOKEN", 0))
                 .andReturn().getRequest().getSession(false);
         assertNotNull(sessao);
@@ -1060,16 +1063,14 @@ class UsuariosMvcSecurityTest {
 
     private void verificarFalhaDeLogin(String senha) throws Exception {
         MockHttpSession sessao = (MockHttpSession) mvc.perform(login(senha).with(obterCsrf().enviar()))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login?error"))
+                .andExpect(status().isUnauthorized())
                 .andReturn().getRequest().getSession(false);
         MockHttpServletRequestBuilder consulta = get(ME);
         if (sessao != null) {
             consulta.session(sessao);
         }
         mvc.perform(consulta)
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(status().isUnauthorized());
     }
 
     private CsrfEmitido obterCsrf() throws Exception {

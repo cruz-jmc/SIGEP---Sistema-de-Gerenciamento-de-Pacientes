@@ -1,0 +1,23 @@
+info:
+  name: Aprovar solicitacao
+  type: http
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/solicitacoes/{{solicitacaoId}}/aprovar'
+  params: []
+  auth: inherit
+  body:
+    type: json
+    data: '{}'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200",()=>expect(res.getStatus()).to.equal(200));

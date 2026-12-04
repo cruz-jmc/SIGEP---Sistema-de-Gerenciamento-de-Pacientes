@@ -11,7 +11,9 @@ public record AuditoriaResponseDTO(
         String acao,
         String dadosAnteriores,
         String dadosNovos,
-        LocalDateTime criadoEm
+        LocalDateTime criadoEm,
+        String ator,
+        String justificativa
 
 ) {
 }

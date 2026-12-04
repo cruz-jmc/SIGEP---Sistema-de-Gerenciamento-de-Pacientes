@@ -58,11 +58,27 @@ public class SolicitacaoAgendamentoController {
                 solicitacaoService.buscarPorStatus(status));
     }
 
+    @GetMapping("/{id}/decisoes")
+    public List<java.util.Map<String,Object>> decisoes(@PathVariable long id) {
+        return solicitacaoService.decisoes(id);
+    }
+
+    @PutMapping("/{id}/reenviar")
+    public SolicitacaoAgendamentoResponseDTO reenviar(@PathVariable Long id, @Valid @RequestBody SolicitacaoAgendamentoRequestDTO dto) {
+        return solicitacaoService.reenviar(id,dto);
+    }
+
+    @PostMapping("/{id}/previa")
+    public br.edu.upe.sigep.service.impl.PreviaAgendamento.Resultado previa(@PathVariable Long id,
+            @RequestBody(required=false) SolicitacaoAgendamentoService.Confirmacao opcoes) {
+        return solicitacaoService.previa(id,opcoes);
+    }
+
     @PatchMapping("/{id}/aprovar")
     public ResponseEntity<SolicitacaoAgendamentoResponseDTO> aprovar(
-            @PathVariable Long id) {
+            @PathVariable Long id, @RequestBody(required=false) SolicitacaoAgendamentoService.Confirmacao opcoes) {
         return ResponseEntity.ok(
-                solicitacaoService.aprovarSolicitacao(id));
+                solicitacaoService.aprovarSolicitacao(id,opcoes));
     }
 
     @PatchMapping("/{id}/rejeitar")

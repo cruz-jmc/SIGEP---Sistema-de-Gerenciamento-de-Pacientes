@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @Service
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('COORDENADOR','FUNCIONARIO')")
 @RequiredArgsConstructor
 public class EscalaService {
 
@@ -35,6 +36,7 @@ public class EscalaService {
         Especialidade especialidade = buscarEspecialidadeAtiva(dto.getEspecialidadeId());
         validarVinculoProfissionalEspecialidade(profissional, especialidade);
 
+        verificarSobreposicao(null, dto);
         EscalaAtendimento escala = mapper.toEntity(dto, profissional, especialidade);
         EscalaAtendimento salva = escalaAtendimentoRepository.save(escala);
         return mapper.toResponseDTO(salva);
@@ -51,6 +53,12 @@ public class EscalaService {
         Especialidade especialidade = buscarEspecialidadeAtiva(dto.getEspecialidadeId());
         validarVinculoProfissionalEspecialidade(profissional, especialidade);
 
+        if (escalaAtendimentoRepository.possuiVinculo(escalaId, false))
+            throw new IllegalStateException("Crie nova escala para preservar o histórico.");
+        verificarSobreposicao(escalaId, dto);
+        existente.setTurno(dto.getTurno());
+        existente.setHoraInicio(dto.getHoraInicio());
+        existente.setHoraFim(dto.getHoraFim());
         existente.setGrupo(dto.getGrupo());
         existente.setDiaSemana(dto.getDiaSemana());
         existente.setVigenciaInicio(dto.getVigenciaInicio());
@@ -70,6 +78,7 @@ public class EscalaService {
         EscalaAtendimento existente = escalaAtendimentoRepository.findById(escalaId)
                 .orElseThrow(() -> new EntityNotFoundException("Escala de atendimento não encontrada com ID: " + escalaId));
 
+        if (escalaAtendimentoRepository.possuiVinculo(escalaId, true)) throw new IllegalStateException("Escala com vínculos ativos.");
         existente.setAtivo(false);
         escalaAtendimentoRepository.save(existente);
     }
@@ -107,6 +116,8 @@ public class EscalaService {
     }
 
     private void validarRegrasEscala(EscalaAtendimentoRequestDTO dto) {
+        if (!java.util.Set.of("MANHA","TARDE").contains(dto.getTurno()) || !dto.getHoraInicio().isBefore(dto.getHoraFim()))
+            throw new IllegalArgumentException("Turno ou horários inválidos.");
         if (dto.getVigenciaFim().isBefore(dto.getVigenciaInicio())) {
             throw new IllegalArgumentException("A data de fim da vigência não pode ser anterior à data de início.");
         }
@@ -116,7 +127,7 @@ public class EscalaService {
     }
 
     private Profissional buscarProfissionalAtivo(Long profissionalId) {
-        Profissional profissional = profissionalRepository.findById(profissionalId)
+        Profissional profissional = profissionalRepository.bloquear(profissionalId)
                 .orElseThrow(() -> new EntityNotFoundException("Profissional não encontrado com ID: " + profissionalId));
         if (!profissional.isAtivo()) {
             throw new IllegalStateException("Não é possível vincular escala a um profissional inativo.");
@@ -138,5 +149,13 @@ public class EscalaService {
                 || !profissional.getEspecialidade().getId().equals(especialidade.getId())) {
             throw new IllegalArgumentException("O profissional informado não pertence à especialidade selecionada.");
         }
+    }
+    private void verificarSobreposicao(Long id, EscalaAtendimentoRequestDTO dto) {
+        if (Boolean.FALSE.equals(dto.getAtivo())) return;
+        boolean conflito = escalaAtendimentoRepository.findByProfissionalIdAndAtivoTrue(dto.getProfissionalId()).stream()
+                .filter(e -> !e.getId().equals(id) && e.getDiaSemana() == dto.getDiaSemana())
+                .filter(e -> !e.getVigenciaFim().isBefore(dto.getVigenciaInicio()) && !e.getVigenciaInicio().isAfter(dto.getVigenciaFim()))
+                .anyMatch(e -> e.getHoraInicio().isBefore(dto.getHoraFim()) && dto.getHoraInicio().isBefore(e.getHoraFim()));
+        if (conflito) throw new IllegalStateException("Turno sobreposto a outra escala do profissional.");
     }
 }

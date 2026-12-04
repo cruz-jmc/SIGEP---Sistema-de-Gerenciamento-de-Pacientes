@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.User;
 public final class UsuarioAutenticado extends User {
 
     private final Long id;
+    private final String nome;
     private final PerfilUsuario perfil;
     private final long revisaoCredenciais;
 
@@ -15,9 +16,12 @@ public final class UsuarioAutenticado extends User {
         super(usuario.getEmail(), usuario.getSenhaHash(), usuario.isAtivo(), true, true, true,
                 AuthorityUtils.createAuthorityList("ROLE_" + usuario.getPerfil().name()));
         this.id = usuario.getId();
+        this.nome = usuario.getNome();
         this.perfil = usuario.getPerfil();
         this.revisaoCredenciais = usuario.getRevisaoCredenciais();
     }
+
+    public String nome() { return nome; }
 
     public Long id() {
         return id;

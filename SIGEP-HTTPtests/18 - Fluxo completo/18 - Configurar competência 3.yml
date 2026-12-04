@@ -1,0 +1,26 @@
+info:
+  name: Configurar competência 3
+  type: http
+  seq: 18
+http:
+  method: POST
+  url: '{{baseUrl}}/api/cotas'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "especialidadeId": "{{especialidadeId}}",
+        "mesReferencia": "{{mes2}}",
+        "anoReferencia": "{{ano2}}",
+        "qtdCotaLimite": 20
+      }
+runtime:
+  scripts:
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("cotaId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));

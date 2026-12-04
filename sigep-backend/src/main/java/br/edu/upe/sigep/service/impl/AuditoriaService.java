@@ -55,21 +55,25 @@ public class AuditoriaService {
         auditoriaRepository.save(auditoria);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     @Transactional(readOnly = true)
     public List<Auditoria> listarPorUsuario(Long usuarioId) {
         return auditoriaRepository.findByUsuarioIdOrderByCriadoEmDesc(usuarioId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     @Transactional(readOnly = true)
     public List<Auditoria> listarPorTabela(String tabelaNome) {
         return auditoriaRepository.findByTabelaNomeOrderByCriadoEmDesc(tabelaNome);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     @Transactional(readOnly = true)
     public List<Auditoria> listarPorRegistro(Long registroId) {
         return auditoriaRepository.findByRegistroIdOrderByCriadoEmDesc(registroId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     @Transactional(readOnly = true)
     public List<Auditoria> listarCronologicamente() {
         return auditoriaRepository.findAllByOrderByCriadoEmAsc();

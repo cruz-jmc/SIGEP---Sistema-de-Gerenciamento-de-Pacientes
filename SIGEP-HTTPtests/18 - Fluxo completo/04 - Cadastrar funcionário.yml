@@ -1,0 +1,25 @@
+info:
+  name: Cadastrar funcionário
+  type: http
+  seq: 4
+http:
+  method: POST
+  url: '{{baseUrl}}/api/usuarios'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "nome": "Recepção de demonstração",
+        "email": "{{funcionarioEmail}}",
+        "senha": "{{funcionarioSenha}}"
+      }
+runtime:
+  scripts:
+  - type: after-response
+    code: if (res.getStatus() === 201) bru.setVar("funcionarioId", res.getBody().id);
+  - type: tests
+    code: test("HTTP 201", () => expect(res.getStatus()).to.equal(201));

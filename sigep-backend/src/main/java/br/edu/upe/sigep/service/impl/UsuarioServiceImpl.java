@@ -29,6 +29,7 @@ import static br.edu.upe.sigep.enums.PerfilUsuario.FUNCIONARIO;
 
 @Service
 @Transactional(readOnly = true)
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
 public class UsuarioServiceImpl implements UsuarioService {
 
     private final UsuarioRepository usuarios;
@@ -149,6 +150,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 capturarEstado(funcionario);
 
         funcionario.setAtivo(false);
+        funcionario.setRevisaoCredenciais(funcionario.getRevisaoCredenciais() + 1);
 
         auditoriaService.registrar(
                 "usuario",
@@ -161,13 +163,12 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Override
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("#coordenadorId == principal.id()")
     public UsuarioResponseDTO atualizarCredenciais(
             Long coordenadorId,
             CoordenadorCredenciaisRequestDTO dados) {
 
-        Usuario coordenador = exigirCoordenador(
-                buscarParaAlteracao(coordenadorId)
-        );
+        Usuario coordenador = buscarParaAlteracao(coordenadorId);
 
         if (dados.senhaAtual() == null
                 || !PoliticaSenha.cabeNoBCrypt(dados.senhaAtual())
@@ -208,6 +209,25 @@ public class UsuarioServiceImpl implements UsuarioService {
         );
 
         return mapper.toResponseDTO(salvo);
+    }
+
+    @Override
+    @Transactional
+    public void reativarFuncionario(Long id) {
+        Usuario usuario = buscarFuncionarioParaAlteracao(id);
+        if (usuario.isAtivo()) return;
+        var anterior = capturarEstado(usuario);
+        usuario.setAtivo(true);
+        auditoriaService.registrar("usuario", id, AcaoAuditoria.REATIVACAO, anterior, capturarEstado(usuario));
+    }
+
+    @Override
+    @Transactional
+    public void redefinirSenha(Long id, String senha) {
+        Usuario usuario = buscarFuncionarioParaAlteracao(id);
+        usuario.setSenhaHash(codificarSenha(senha));
+        usuario.setRevisaoCredenciais(usuario.getRevisaoCredenciais() + 1);
+        auditoriaService.registrar("usuario", id, AcaoAuditoria.ALTERACAO_CREDENCIAIS, null, null);
     }
 
     private void preencherIdentificacao(Usuario usuario, String nome, String email) {
@@ -264,8 +284,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         return usuario;
     }
 
-    private IllegalArgumentException usuarioInexistente(Long id) {
-        return new IllegalArgumentException("Usuário não encontrado: " + id);
+    private jakarta.persistence.EntityNotFoundException usuarioInexistente(Long id) {
+        return new jakarta.persistence.EntityNotFoundException("Usuário não encontrado: " + id);
     }
 
     private EmailJaCadastradoException emailDuplicado() {

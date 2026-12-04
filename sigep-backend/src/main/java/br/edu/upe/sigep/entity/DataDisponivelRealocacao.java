@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
+@jakarta.persistence.EntityListeners(br.edu.upe.sigep.service.impl.AuditoriaOperacional.class)
 @Table(name = "data_disponivel_realocacao")
 @NoArgsConstructor
 @AllArgsConstructor
@@ -48,7 +49,7 @@ public class DataDisponivelRealocacao {
     private AgendamentoSessao agendamentoDestino;
 
     @ManyToOne
-    @JoinColumn(name = "cadastrado_por", nullable = false)
+    @JoinColumn(name = "cadastrado_por")
     private Usuario cadastradoPor;
 
 

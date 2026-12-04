@@ -69,7 +69,24 @@ public class UsuarioController {
         usuarioService.desativarFuncionario(id);
     }
 
-    @PutMapping("/coordenador/credenciais")
+    @PatchMapping("/{id}/reativar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reativar(@PathVariable Long id) {
+        usuarioService.reativarFuncionario(id);
+    }
+
+    public record Redefinicao(@com.fasterxml.jackson.annotation.JsonProperty(access =
+            com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY) String senha) {
+        @Override public String toString() { return "Redefinicao[]"; }
+    }
+
+    @PutMapping("/{id}/senha")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void redefinirSenha(@PathVariable Long id, @RequestBody Redefinicao dados) {
+        usuarioService.redefinirSenha(id, dados.senha());
+    }
+
+    @PutMapping({"/coordenador/credenciais", "/me/credenciais"})
     public UsuarioResponseDTO atualizarCredenciais(@Valid @RequestBody CoordenadorCredenciaisRequestDTO dados,
                                                   @AuthenticationPrincipal UsuarioAutenticado coordenador,
                                                   Authentication autenticacao,

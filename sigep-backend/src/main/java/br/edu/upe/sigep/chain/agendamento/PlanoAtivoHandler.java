@@ -14,7 +14,7 @@ public class PlanoAtivoHandler extends ValidadorAgendamentoHandler {
             throw new IllegalStateException("Só é possível agendar sessões para planos de tratamento ATIVOS.");
         }
 
-        if (contexto.dto().numeroSessao() > LIMITE_SESSOES_PLANO) {
+        if (contexto.origem()==null && contexto.dto().numeroSessao() > LIMITE_SESSOES_PLANO) {
             throw new IllegalArgumentException(
                     "O número da sessão não pode ultrapassar o limite de " + LIMITE_SESSOES_PLANO + " sessões por plano.");
         }

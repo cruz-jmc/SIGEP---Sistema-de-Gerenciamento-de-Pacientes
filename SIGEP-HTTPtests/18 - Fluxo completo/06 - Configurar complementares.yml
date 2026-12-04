@@ -1,0 +1,15 @@
+info:
+  name: Configurar complementares
+  type: http
+  seq: 6
+http:
+  method: PUT
+  url: '{{baseUrl}}/api/especialidades/{{especialidadeId}}/limite-complementares?limite=2'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204", () => expect(res.getStatus()).to.equal(204));

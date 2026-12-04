@@ -1,0 +1,20 @@
+info:
+  name: Inativar paciente
+  type: http
+http:
+  method: DELETE
+  url: '{{baseUrl}}/api/pacientes/{{pacienteId}}'
+  params: []
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204",()=>expect(res.getStatus()).to.equal(204));

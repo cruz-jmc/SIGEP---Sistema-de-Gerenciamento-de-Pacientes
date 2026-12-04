@@ -1,0 +1,27 @@
+info:
+  name: Especialidade sem nome
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/api/especialidades'
+  body:
+    type: json
+    data: |-
+      {
+        "nome": "",
+        "descricao": "Teste de validacao"
+      }
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 400",()=>expect(res.getStatus()).to.equal(400));

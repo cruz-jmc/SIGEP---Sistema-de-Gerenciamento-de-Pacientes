@@ -6,32 +6,32 @@ http:
   method: GET
   url: '{{baseUrl}}/api/notificacoes'
   headers:
-    - name: Accept
-      value: application/json
+  - name: Accept
+    value: application/json
   auth: inherit
 runtime:
   scripts:
-    - type: tests
-      code: |-
-        test("HTTP 200 e contrato da demonstração", function () {
-          expect(res.getStatus()).to.equal(200);
-          const dados = res.getBody();
-          expect(dados).to.be.an("array");
-          const destinatario = Number(bru.getVar("observerCoordenadorId"));
-          expect(destinatario).to.be.greaterThan(0);
-          expect(dados.every(n => n.destinatarioId === destinatario)).to.be.true;
-          const encontradas = dados.filter(n => n.id === Number(bru.getVar("observerNotificacaoVagaId")));
-          expect(encontradas).to.have.lengthOf(1);
-          const [notificacao] = encontradas;
-          expect(notificacao.id).to.equal(Number(bru.getVar("observerNotificacaoVagaId")));
-          expect(notificacao.destinatarioId).to.equal(Number(bru.getVar("observerCoordenadorId")));
-          expect(notificacao.tipo).to.equal("DATAS_DISPONIVEIS");
-          expect(notificacao.planoId).to.equal(null);
-          expect(notificacao.mensagem).to.equal(bru.getVar("observerMensagemVaga"));
-          expect(notificacao.lida).to.be.true;
-          expect(notificacao.lidoEm).to.be.a("string").and.not.be.empty;
-          expect(notificacao.lidoEm).to.equal(bru.getVar("observerLidoEm"));
-        });
+  - type: tests
+    code: |-
+      test("HTTP 200 e contrato da demonstração", function () {
+        expect(res.getStatus()).to.equal(200);
+        const dados = res.getBody();
+        expect(dados).to.be.an("array");
+        const destinatario = Number(bru.getVar("observerCoordenadorId"));
+        expect(destinatario).to.be.greaterThan(0);
+        expect(dados.every(n => n.destinatarioId === destinatario)).to.be.true;
+        const encontradas = dados.filter(n => n.id === Number(bru.getVar("observerNotificacaoVagaId")));
+        expect(encontradas).to.have.lengthOf(1);
+        const [notificacao] = encontradas;
+        expect(notificacao.id).to.equal(Number(bru.getVar("observerNotificacaoVagaId")));
+        expect(notificacao.destinatarioId).to.equal(Number(bru.getVar("observerCoordenadorId")));
+        expect(notificacao.tipo).to.equal("DATAS_DISPONIVEIS");
+        expect(notificacao.planoId).to.equal(null);
+        expect(notificacao.mensagem).to.equal(bru.getVar("observerMensagemVaga"));
+        expect(notificacao.lida).to.be.true;
+        expect(notificacao.lidoEm).to.be.a("string").and.not.be.empty;
+        expect(notificacao.lidoEm).to.equal(bru.getVar("observerLidoEm"));
+      });
 settings:
   encodeUrl: true
   timeout: 0

@@ -40,13 +40,13 @@ class PacienteServiceTest {
     }
 
     @Test void rejeitaCpfDuplicado() {
-        when(pacientes.existsByCpf("12345678901")).thenReturn(true);
+        when(pacientes.existsByCpf("52998224725")).thenReturn(true);
         assertThatThrownBy(() -> service.cadastrar(paciente())).hasMessage("CPF já cadastrado.");
         verify(pacientes, never()).save(any());
     }
 
     @Test void rejeitaSusDuplicado() {
-        when(pacientes.existsByCartaoSus("123456789012345")).thenReturn(true);
+        when(pacientes.existsByCartaoSus("700000000000005")).thenReturn(true);
         assertThatThrownBy(() -> service.cadastrar(paciente())).hasMessage("Cartão SUS já cadastrado.");
     }
 
@@ -91,8 +91,8 @@ class PacienteServiceTest {
 
     private Paciente pacienteComId(Long id) { Paciente p = paciente(); p.setId(id); return p; }
     private Paciente paciente() {
-        Paciente p = new Paciente(); p.setNomeCompleto("Maria"); p.setCpf("12345678901");
-        p.setCartaoSus("123456789012345"); p.setDataNascimento(LocalDate.of(1990, 1, 1));
+        Paciente p = new Paciente(); p.setNomeCompleto("Maria"); p.setCpf("52998224725");
+        p.setCartaoSus("700000000000005"); p.setDataNascimento(LocalDate.of(1990, 1, 1));
         p.setTelefone("81999999999"); p.setEndereco("Rua A"); p.setUbsOrigem("UBS A"); return p;
     }
 }

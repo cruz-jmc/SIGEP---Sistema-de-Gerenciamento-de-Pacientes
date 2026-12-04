@@ -15,8 +15,11 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class SolicitacaoAgendamentoRequestDTO {
 
-    @NotNull(message = "O grupo é obrigatório")
-    private Grupos grupo;
+    @NotNull
+    private LocalDate encaminhadoEm;
+    @NotNull
+    @jakarta.validation.constraints.Pattern(regexp="MANHA|TARDE")
+    private String turno;
 
     @NotNull(message = "A data de atendimento inicial é obrigatória")
     private LocalDate dataAtendimentoInicial;
@@ -29,6 +32,4 @@ public class SolicitacaoAgendamentoRequestDTO {
 
     private Long profissionalId;
 
-    @NotNull(message = "O ID do usuário que está cadastrando é obrigatório")
-    private Long cadastradoPorId;
 }

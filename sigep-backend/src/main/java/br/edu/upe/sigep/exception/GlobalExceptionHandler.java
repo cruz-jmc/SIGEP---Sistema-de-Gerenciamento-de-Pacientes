@@ -13,6 +13,21 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(jakarta.persistence.EntityNotFoundException.class)
+    public ResponseEntity<Map<String,String>> inexistente(jakarta.persistence.EntityNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", ex.getMessage()==null?"Registro não encontrado.":ex.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String,String>> regra(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("erro", ex.getMessage()==null?"Operação em conflito.":ex.getMessage()));
+    }
+
+    @ExceptionHandler({org.springframework.dao.DataIntegrityViolationException.class,org.springframework.dao.PessimisticLockingFailureException.class})
+    public ResponseEntity<Map<String,String>> conflito() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("erro", "Operação em conflito com o estado atual."));
+    }
+
     @ExceptionHandler(NotificacaoNaoEncontradaException.class)
     public ResponseEntity<Map<String, String>> handleNotificacaoNaoEncontrada(
             NotificacaoNaoEncontradaException ex) {

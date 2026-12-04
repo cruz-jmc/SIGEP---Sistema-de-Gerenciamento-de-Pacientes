@@ -14,6 +14,10 @@ import java.util.Optional;
 @Repository
 public interface NotificacaoUsuarioRepository extends JpaRepository<NotificacaoUsuario, Long> {
     @Modifying
+    @Query("delete from NotificacaoUsuario n where n.id=:id and n.destinatario.id=:destinatario")
+    int excluirPropria(@Param("id") Long id, @Param("destinatario") Long destinatario);
+
+    @Modifying
     @Query(value = """
             insert into ocorrencia_notificacao (tipo_notificacao, chave_ocorrencia)
             values (:tipo, :chave)

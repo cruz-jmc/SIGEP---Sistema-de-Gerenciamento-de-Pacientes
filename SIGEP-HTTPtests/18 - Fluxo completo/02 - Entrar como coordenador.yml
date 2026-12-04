@@ -1,0 +1,22 @@
+info:
+  name: Entrar como coordenador
+  type: http
+  seq: 2
+http:
+  method: POST
+  url: '{{baseUrl}}/api/auth/login'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: form-urlencoded
+    data:
+    - name: email
+      value: '{{coordenadorEmail}}'
+    - name: password
+      value: '{{coordenadorSenha}}'
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200", () => expect(res.getStatus()).to.equal(200));

@@ -23,7 +23,7 @@ public final class AuditoriaMapper {
                 entidade.getAcao(),
                 entidade.getDadosAnteriores(),
                 entidade.getDadosNovos(),
-                entidade.getCriadoEm()
+                entidade.getCriadoEm(), entidade.getAtor(), entidade.getJustificativa()
         );
     }
 }

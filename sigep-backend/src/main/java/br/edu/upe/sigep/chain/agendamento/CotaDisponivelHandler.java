@@ -14,6 +14,8 @@ public class CotaDisponivelHandler extends ValidadorAgendamentoHandler {
     @Override
     protected void executarValidacao(ValidacaoAgendamentoContext contexto) {
         EscalaAtendimento escala = contexto.escala();
+        if(contexto.origem()!=null && contexto.origem().getCotaReservadaId()!=null &&
+                java.time.YearMonth.from(contexto.origem().getDataAgendada()).equals(java.time.YearMonth.from(contexto.dto().dataAgendada()))) return;
         boolean possuiCota = cotaMensalService.temCotaDisponivel(
                 escala.getProfissional().getId(),
                 escala.getEspecialidade().getId(),

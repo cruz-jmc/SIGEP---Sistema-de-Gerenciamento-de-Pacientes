@@ -16,7 +16,8 @@ public class SolicitacaoAgendamentoMapper {
             Usuario cadastradoPor) {
 
         SolicitacaoAgendamento entity = new SolicitacaoAgendamento();
-        entity.setGrupo(dto.getGrupo());
+        entity.setEncaminhadoEm(dto.getEncaminhadoEm());
+        entity.setTurno(dto.getTurno());
         entity.setDataAtendimentoInicial(dto.getDataAtendimentoInicial());
         entity.setPaciente(paciente);
         entity.setEspecialidade(especialidade);
@@ -29,6 +30,8 @@ public class SolicitacaoAgendamentoMapper {
         SolicitacaoAgendamentoResponseDTO dto = new SolicitacaoAgendamentoResponseDTO();
         dto.setId(entity.getId());
         dto.setGrupo(entity.getGrupo());
+        dto.setTurno(entity.getTurno());
+        dto.setEncaminhadoEm(entity.getEncaminhadoEm());
         dto.setDataAtendimentoInicial(entity.getDataAtendimentoInicial());
         dto.setStatusSolicitacao(entity.getStatusSolicitacao());
         dto.setMotivoRejeicao(entity.getMotivoRejeicao());

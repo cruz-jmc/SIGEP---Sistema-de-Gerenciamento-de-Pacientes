@@ -1,0 +1,29 @@
+info:
+  name: Criar sessão
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: '{{baseUrl}}/api/agendamentos-sessoes'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "escalaAtendimentoId": "{{escalaId}}",
+        "planoTratamentoId": "{{planoId}}",
+        "numeroSessao": 10,
+        "dataAgendada": "{{inicial}}"
+      }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 403", () => expect(res.getStatus()).to.equal(403));

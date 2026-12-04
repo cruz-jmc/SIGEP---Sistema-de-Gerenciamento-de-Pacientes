@@ -8,11 +8,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import br.edu.upe.sigep.validation.DocumentosPaciente;
 import java.util.List;
 import java.util.Optional;
 
 @Service
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('COORDENADOR','FUNCIONARIO')")
 @RequiredArgsConstructor
 public class PacienteService {
     private final PacienteRepository pacienteRepository;
@@ -36,7 +37,7 @@ public class PacienteService {
     @Transactional(readOnly = true)
     public Optional<Paciente> buscarPorId(Long id) { return pacienteRepository.findById(id); }
     @Transactional(readOnly = true)
-    public Optional<Paciente> buscarPorCpf(String cpf) { return pacienteRepository.findByCpf(cpf); }
+    public Optional<Paciente> buscarPorCpf(String cpf) { return pacienteRepository.findByCpf(DocumentosPaciente.cpf(cpf)); }
 
     @Transactional
     public Paciente atualizar(Paciente paciente) {
@@ -59,6 +60,7 @@ public class PacienteService {
     @Transactional
     public Paciente inativar(Long id) {
         Paciente paciente = pacienteRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Paciente não encontrado."));
+        if (pacienteRepository.temVinculoAtivo(id)) throw new IllegalStateException("Paciente possui vínculo ativo.");
         paciente.setAtivo(false);
         return pacienteRepository.save(paciente);
     }
@@ -84,8 +86,8 @@ public class PacienteService {
         if (p == null || vazio(p.getNomeCompleto()) || vazio(p.getCpf()) || p.getDataNascimento() == null || vazio(p.getCartaoSus())
                 || vazio(p.getTelefone()) || vazio(p.getEndereco()) || vazio(p.getUbsOrigem())) throw new IllegalArgumentException("Dados obrigatórios do paciente não informados.");
         validarTamanho(p.getNomeCompleto(), 200, "NomeCompleto");
-        validarTamanho(p.getCpf(), 11, "Cpf");
-        validarTamanho(p.getCartaoSus(), 15, "CartaoSus");
+        p.setCpf(DocumentosPaciente.cpf(p.getCpf()));
+        p.setCartaoSus(DocumentosPaciente.cns(p.getCartaoSus()));
         validarTamanho(p.getTelefone(), 20, "Telefone");
         validarTamanho(p.getEndereco(), 300, "Endereco");
         validarTamanho(p.getUbsOrigem(), 200, "UbsOrigem");

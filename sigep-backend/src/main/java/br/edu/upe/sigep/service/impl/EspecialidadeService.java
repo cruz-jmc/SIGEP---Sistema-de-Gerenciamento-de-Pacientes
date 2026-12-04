@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Service
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('COORDENADOR','FUNCIONARIO')")
 @RequiredArgsConstructor
 public class EspecialidadeService {
     private final EspecialidadeRepository especialidadeRepository;
@@ -40,6 +41,7 @@ public class EspecialidadeService {
     @Transactional
     public Especialidade alterarAtivo(Long id, boolean ativo) {
         Especialidade especialidade = especialidadeRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Especialidade não encontrada."));
+        if (!ativo && especialidadeRepository.temVinculoAtivo(id)) throw new IllegalStateException("Especialidade possui vínculo ativo.");
         especialidade.setAtivo(ativo);
         return especialidadeRepository.save(especialidade);
     }
@@ -52,4 +54,11 @@ public class EspecialidadeService {
         if (valor.length() > limite) throw new IllegalArgumentException(campo + " excede o limite de " + limite + " caracteres.");
     }
     private boolean vazio(String valor) { return valor == null || valor.trim().isEmpty(); }
+    @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
+    public void configurarLimite(Long id, int limite) {
+        if (limite < 0) throw new IllegalArgumentException("O limite deve ser não negativo.");
+        especialidadeRepository.findById(id).orElseThrow(jakarta.persistence.EntityNotFoundException::new)
+                .setLimiteComplementares(limite);
+    }
 }

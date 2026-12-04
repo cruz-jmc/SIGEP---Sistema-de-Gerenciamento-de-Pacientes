@@ -15,6 +15,7 @@ import java.util.Locale;
 
 @Configuration
 @Profile("dev")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="sigep.recuperar-coordenador", havingValue="false", matchIfMissing=true)
 public class CoordenadorBootstrap {
 
     @Bean

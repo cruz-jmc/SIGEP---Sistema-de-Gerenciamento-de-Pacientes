@@ -1,0 +1,21 @@
+info:
+  name: Corrigir frequência
+  type: http
+  seq: 2
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/agendamentos-sessoes/{{sessaoId}}/correcao'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "status": "COMPARECEU",
+        "justificativa": "Conferência da lista de presença"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204", () => expect(res.getStatus()).to.equal(204));

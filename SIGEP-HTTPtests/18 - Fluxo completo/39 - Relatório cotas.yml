@@ -1,0 +1,12 @@
+info:
+  name: Relatório cotas
+  type: http
+  seq: 39
+http:
+  method: GET
+  url: '{{baseUrl}}/api/relatorios/cotas?ano={{ano0}}&mes={{mes0}}'
+  auth: none
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200", () => expect(res.getStatus()).to.equal(200));

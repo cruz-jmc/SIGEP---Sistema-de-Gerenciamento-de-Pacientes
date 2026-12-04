@@ -34,6 +34,12 @@ public class NotificacaoUsuarioController {
         return notificacoes.marcarComoLida(id, destinatarioId(principal));
     }
 
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado principal) {
+        notificacoes.excluir(id,destinatarioId(principal));
+    }
+
     private Long destinatarioId(UsuarioAutenticado principal) {
         if (principal == null || principal.id() == null) {
             throw new AccessDeniedException("Não foi possível identificar o usuário autenticado.");

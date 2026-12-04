@@ -174,13 +174,13 @@ class AgendamentoSessaoMapperTest {
         registradoPor.setId(701L);
         registradoPor.setNome("Responsável de teste");
 
-        return new AgendamentoSessao(101L, plano, escala, (short) 2, DATA_AGENDADA,
+        return new AgendamentoSessao(null, "INICIAL", null, null, 101L, plano, escala, (short) 2, DATA_AGENDADA,
                 StatusSessao.CANCELADA, StatusPresenca.COMPARECEU, PRESENCA_REGISTRADA_EM,
                 CANCELADO_EM, "Motivo de teste", CRIADO_EM, registradoPor);
     }
 
     private static AgendamentoSessao sessaoSemRelacionamentos() {
-        return new AgendamentoSessao(102L, null, null, (short) 3, DATA_AGENDADA,
+        return new AgendamentoSessao(null, "INICIAL", null, null, 102L, null, null, (short) 3, DATA_AGENDADA,
                 StatusSessao.AGENDADA, StatusPresenca.PENDENTE, null, null, null, CRIADO_EM, null);
     }
 

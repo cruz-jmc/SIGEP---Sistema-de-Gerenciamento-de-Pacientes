@@ -245,6 +245,6 @@ class NotificacaoUsuarioServiceTest {
 
     private NotificacaoUsuario notificacaoLida(long id) {
         return new NotificacaoUsuario(id, DATAS_DISPONIVEIS, MENSAGEM, true, CRIADA_EM,
-                PRIMEIRA_LEITURA, destinatario(), null);
+                PRIMEIRA_LEITURA, destinatario(), null, null);
     }
 }

@@ -12,6 +12,9 @@ public class EscalaAtendimentoMapper {
 
     public EscalaAtendimento toEntity(EscalaAtendimentoRequestDTO dto, Profissional profissional, Especialidade especialidade) {
         EscalaAtendimento escala = new EscalaAtendimento();
+        escala.setTurno(dto.getTurno());
+        escala.setHoraInicio(dto.getHoraInicio());
+        escala.setHoraFim(dto.getHoraFim());
         escala.setGrupo(dto.getGrupo());
         escala.setDiaSemana(dto.getDiaSemana());
         escala.setVigenciaInicio(dto.getVigenciaInicio());
@@ -26,6 +29,9 @@ public class EscalaAtendimentoMapper {
     public EscalaAtendimentoResponseDTO toResponseDTO(EscalaAtendimento escala) {
         EscalaAtendimentoResponseDTO dto = new EscalaAtendimentoResponseDTO();
         dto.setId(escala.getId());
+        dto.setTurno(escala.getTurno());
+        dto.setHoraInicio(escala.getHoraInicio());
+        dto.setHoraFim(escala.getHoraFim());
         dto.setGrupo(escala.getGrupo());
         dto.setDiaSemana(escala.getDiaSemana());
         dto.setVigenciaInicio(escala.getVigenciaInicio());

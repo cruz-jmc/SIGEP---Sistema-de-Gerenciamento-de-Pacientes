@@ -66,9 +66,12 @@ public class AgendamentoSessaoController {
                 agendamentoSessaoService.cancelarSessao(id, request.motivo()));
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletarPorId(@PathVariable Long id) {
-        agendamentoSessaoService.deletarPorId(id);
+    public record Atestado(java.time.LocalDate apresentadaEm,String notasAdministrativas,String justificativa) {}
+
+    @PostMapping("/{id}/atestado")
+    public ResponseEntity<Void> atestado(@PathVariable Long id,@RequestBody Atestado dto,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal br.edu.upe.sigep.service.UsuarioAutenticado usuario) {
+        agendamentoSessaoService.atestado(id,dto.apresentadaEm(),dto.notasAdministrativas(),dto.justificativa(),usuario.id());
         return ResponseEntity.noContent().build();
     }
 
@@ -76,5 +79,11 @@ public class AgendamentoSessaoController {
     }
 
     public record CancelarSessaoRequest(String motivo) {
+    }
+    public record Correcao(StatusPresenca status,String justificativa) {}
+    @PatchMapping("/{id}/correcao")
+    public ResponseEntity<Void> corrigir(@PathVariable Long id,@RequestBody Correcao dto) {
+        agendamentoSessaoService.corrigir(id,dto.status(),dto.justificativa());
+        return ResponseEntity.noContent().build();
     }
 }

@@ -33,7 +33,7 @@ public abstract class IntegracaoUsuarios {
     @BeforeEach
     void prepararBanco() {
         transacoes.executeWithoutResult(status -> {
-            jdbc.update("delete from auditoria where acao = 'TESTE_CRUD_USUARIO'");
+            jdbc.update("delete from auditoria");
             jdbc.update("delete from usuario where perfil = 'FUNCIONARIO'");
             jdbc.update("delete from usuario where perfil = 'COORDENADOR'");
         });

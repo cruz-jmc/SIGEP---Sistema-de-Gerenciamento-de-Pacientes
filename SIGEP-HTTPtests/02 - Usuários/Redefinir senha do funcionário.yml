@@ -1,0 +1,20 @@
+info:
+  name: Redefinir senha do funcionário
+  type: http
+  seq: 14
+http:
+  method: PUT
+  url: '{{baseUrl}}/api/usuarios/{{funcionarioId}}/senha'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: |-
+      {
+        "senha": "{{funcionarioNovaSenha}}"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204",()=>expect(res.getStatus()).to.equal(204));

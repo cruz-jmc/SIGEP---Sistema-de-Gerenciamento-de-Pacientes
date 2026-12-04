@@ -43,6 +43,17 @@ class NotificacaoUsuarioIT {
     @Autowired private NotificacaoUsuarioService notificacoes;
     @Autowired private TransactionTemplate transacoes;
 
+    @Autowired private br.edu.upe.sigep.repository.UsuarioRepository usuarios;
+
+    private <T> T como(long id,java.util.function.Supplier<T> acao) {
+        var principal=new br.edu.upe.sigep.service.UsuarioAutenticado(usuarios.findById(id).orElseThrow());
+        var anterior=org.springframework.security.core.context.SecurityContextHolder.getContext();
+        var contexto=org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        contexto.setAuthentication(org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(principal,null,principal.getAuthorities()));
+        org.springframework.security.core.context.SecurityContextHolder.setContext(contexto);
+        try{return acao.get();}finally{org.springframework.security.core.context.SecurityContextHolder.setContext(anterior);}
+    }
+
     private long destinatario;
     private long outroUsuario;
 
@@ -76,38 +87,40 @@ class NotificacaoUsuarioIT {
     void consultaPersistidaOrdenaPorDataEIdEIsolaDestinatarios() {
         prepararNotificacoesParaOrdenacao();
 
-        var proprias = notificacoes.listarPorDestinatario(destinatario);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->como(outroUsuario,()->notificacoes.listarPorDestinatario(destinatario)))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        var proprias = como(destinatario,()->notificacoes.listarPorDestinatario(destinatario));
         assertThat(proprias).extracting(NotificacaoUsuarioResponseDTO::mensagem)
                 .containsExactly("Segunda", "Primeira", "Mais antiga");
         assertThat(proprias).allMatch(notificacao -> !notificacao.lida() && notificacao.lidoEm() == null);
-        assertThat(notificacoes.listarPorDestinatario(outroUsuario))
+        assertThat(como(outroUsuario,()->notificacoes.listarPorDestinatario(outroUsuario)))
                 .extracting(NotificacaoUsuarioResponseDTO::mensagem).containsExactly("De outro usuário");
     }
 
     @Test
     void soProprietarioComCsrfMarcaComoLidaEPreservaPrimeiraData() throws Exception {
         notificacoes.criar(destinatario, DATAS_DISPONIVEIS, "Vaga", null);
-        long id = notificacoes.listarPorDestinatario(destinatario).getFirst().id();
+        long id = como(destinatario,()->notificacoes.listarPorDestinatario(destinatario)).getFirst().id();
 
         var sessao = autenticar(EMAIL_DESTINATARIO);
         mvc.perform(patch("/api/notificacoes/{id}/lida", id).session(sessao))
                 .andExpect(status().isForbidden());
         mvc.perform(patch("/api/notificacoes/{id}/lida", id).session(autenticar(EMAIL_TERCEIRO)).with(obterCsrf()))
                 .andExpect(status().isNotFound());
-        assertThat(notificacoes.listarPorDestinatario(destinatario).getFirst().lida()).isFalse();
+        assertThat(como(destinatario,()->notificacoes.listarPorDestinatario(destinatario)).getFirst().lida()).isFalse();
 
         mvc.perform(patch("/api/notificacoes/{id}/lida", id).session(sessao).with(obterCsrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lida").value(true));
-        var primeiro = notificacoes.listarPorDestinatario(destinatario).getFirst().lidoEm();
+        var primeiro = como(destinatario,()->notificacoes.listarPorDestinatario(destinatario)).getFirst().lidoEm();
         assertThat(primeiro).isNotNull();
-        assertThat(notificacoes.marcarComoLida(id, destinatario).lidoEm()).isEqualTo(primeiro);
+        assertThat(como(destinatario,()->notificacoes.marcarComoLida(id, destinatario)).lidoEm()).isEqualTo(primeiro);
     }
 
     @Test
     void marcacoesConcorrentesPreservamADataGravadaPelaPrimeira() throws Exception {
         notificacoes.criar(destinatario, DATAS_DISPONIVEIS, "Vaga", null);
-        long id = notificacoes.listarPorDestinatario(destinatario).getFirst().id();
+        long id = como(destinatario,()->notificacoes.listarPorDestinatario(destinatario)).getFirst().id();
 
         var leituras = ObserverNotificacoesIT.executarEmParalelo(
                 () -> marcarEmTransacao(id), () -> marcarEmTransacao(id));
@@ -116,7 +129,7 @@ class NotificacaoUsuarioIT {
         var primeiraData = leituras.getFirst().notificacao().lidoEm();
         assertThat(primeiraData).isNotNull();
         assertThat(leituras.getLast().notificacao().lidoEm()).isEqualTo(primeiraData);
-        var persistida = notificacoes.listarPorDestinatario(destinatario).getFirst();
+        var persistida = como(destinatario,()->notificacoes.listarPorDestinatario(destinatario)).getFirst();
         assertThat(persistida.lida()).isTrue();
         assertThat(persistida.lidoEm()).isEqualTo(primeiraData);
     }
@@ -125,16 +138,39 @@ class NotificacaoUsuarioIT {
     void desfazCriacaoAoReverterTransacao() {
         transacoes.executeWithoutResult(tx -> {
             notificacoes.criar(destinatario, DATAS_DISPONIVEIS, "Vaga", null);
-            assertThat(notificacoes.listarPorDestinatario(destinatario)).hasSize(1);
+            assertThat(como(destinatario,()->notificacoes.listarPorDestinatario(destinatario))).hasSize(1);
             tx.setRollbackOnly();
         });
-        assertThat(notificacoes.listarPorDestinatario(destinatario)).isEmpty();
+        assertThat(como(destinatario,()->notificacoes.listarPorDestinatario(destinatario))).isEmpty();
+    }
+
+    @Test
+    void exclusaoExigePropriedadeECsrfEMantemControleDeReentrega() throws Exception {
+        var chave = -destinatario;
+        try {
+            Runnable emitir = () -> transacoes.executeWithoutResult(tx -> notificacoes.distribuirPorOcorrencia(
+                    DATAS_DISPONIVEIS,chave,java.util.List.of(destinatario),"Vaga",null));
+            emitir.run();
+            long id = como(destinatario,()->notificacoes.listarPorDestinatario(destinatario)).getFirst().id();
+            var sessao = autenticar(EMAIL_DESTINATARIO);
+            var rota = "/api/notificacoes/{id}";
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(rota,id).session(sessao))
+                    .andExpect(status().isForbidden());
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(rota,id)
+                    .session(autenticar(EMAIL_TERCEIRO)).with(obterCsrf())).andExpect(status().isNotFound());
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(rota,id)
+                    .session(sessao).with(obterCsrf())).andExpect(status().isNoContent());
+            emitir.run();
+            assertThat(como(destinatario,()->notificacoes.listarPorDestinatario(destinatario))).isEmpty();
+        } finally {
+            jdbc.update("delete from ocorrencia_notificacao where tipo_notificacao=? and chave_ocorrencia=?",DATAS_DISPONIVEIS.name(),chave);
+        }
     }
 
     private Leitura marcarEmTransacao(long id) {
         return transacoes.execute(tx -> new Leitura(
                 jdbc.queryForObject("select pg_backend_pid()", Integer.class),
-                notificacoes.marcarComoLida(id, destinatario)));
+                como(destinatario,()->notificacoes.marcarComoLida(id, destinatario))));
     }
 
     private void prepararNotificacoesParaOrdenacao() {
@@ -162,7 +198,7 @@ class NotificacaoUsuarioIT {
                         .contentType(APPLICATION_FORM_URLENCODED)
                         .param("email", email)
                         .param("password", SENHA_TESTE))
-                .andExpect(status().isFound())
+                .andExpect(status().isOk())
                 .andReturn().getRequest().getSession(false);
         assertThat(sessao).isInstanceOf(MockHttpSession.class);
         return (MockHttpSession) sessao;

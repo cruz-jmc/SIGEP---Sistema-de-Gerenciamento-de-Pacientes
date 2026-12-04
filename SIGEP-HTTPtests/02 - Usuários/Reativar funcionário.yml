@@ -1,0 +1,14 @@
+info:
+  name: Reativar funcionário
+  type: http
+  seq: 13
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/usuarios/{{funcionarioId}}/reativar'
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 204", () => expect(res.getStatus()).to.equal(204));

@@ -10,12 +10,19 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
+@jakarta.persistence.EntityListeners(br.edu.upe.sigep.service.impl.AuditoriaOperacional.class)
 @Table(name = "plano_tratamento")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
 @Setter
 public class PlanoTratamento {
+    @Enumerated(EnumType.STRING)
+    private br.edu.upe.sigep.enums.Grupos grupo;
+    private Long pacienteId;
+    private Long especialidadeId;
+    private Integer limiteComplementares;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

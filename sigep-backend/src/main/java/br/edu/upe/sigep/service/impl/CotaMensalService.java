@@ -4,7 +4,9 @@ import br.edu.upe.sigep.dto.request.CotaMensalRequestDTO;
 import br.edu.upe.sigep.dto.response.CotaMensalResponseDTO;
 import br.edu.upe.sigep.entity.CotaMensal;
 import br.edu.upe.sigep.entity.Especialidade;
-import br.edu.upe.sigep.entity.Profissional;
+import br.edu.upe.sigep.entity.AgendamentoSessao;
+import br.edu.upe.sigep.enums.PerfilUsuario;
+import br.edu.upe.sigep.enums.TipoNotificacao;
 import br.edu.upe.sigep.entity.Usuario;
 import br.edu.upe.sigep.mapper.CotaMensalMapper;
 import br.edu.upe.sigep.repository.CotaMensalRepository;
@@ -26,36 +28,21 @@ import java.util.List;
 public class CotaMensalService {
 
     private final CotaMensalRepository cotaMensalRepository;
-    private final ProfissionalRepository profissionalRepository;
+    private final NotificacaoUsuarioService notificacoes;
     private final EspecialidadeRepository especialidadeRepository;
     private final UsuarioRepository usuarioRepository;
     private final CotaMensalMapper mapper;
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     public CotaMensalResponseDTO cadastrar(CotaMensalRequestDTO dto) {
         validarMes(dto.getMesReferencia());
 
-        Profissional profissional = profissionalRepository.findById(dto.getProfissionalId())
-                .orElseThrow(() -> new EntityNotFoundException("Profissional não encontrado com ID: " + dto.getProfissionalId()));
-
         Especialidade especialidade = especialidadeRepository.findById(dto.getEspecialidadeId())
-                .orElseThrow(() -> new EntityNotFoundException("Especialidade não encontrada com ID: " + dto.getEspecialidadeId()));
-
-        if (!profissional.isAtivo() || !especialidade.isAtivo()) {
-            throw new IllegalStateException("Profissional e especialidade devem estar ativos para cadastrar cota.");
-        }
-
-        if (!profissional.getEspecialidade().getId().equals(especialidade.getId())) {
-            throw new IllegalArgumentException("O profissional informado não pertence à especialidade selecionada.");
-        }
-
-        if (cotaMensalRepository.existsByProfissionalIdAndEspecialidadeIdAndMesReferenciaAndAnoReferencia(
-                dto.getProfissionalId(), dto.getEspecialidadeId(), dto.getMesReferencia(), dto.getAnoReferencia())) {
-            throw new IllegalStateException("Já existe uma cota cadastrada para este profissional, especialidade e período.");
-        }
-
+                .orElseThrow(() -> new EntityNotFoundException("Especialidade não encontrada."));
+        if (!especialidade.isAtivo()) throw new IllegalStateException("Especialidade inativa.");
         Usuario usuarioLogado = obterUsuarioAutenticado();
-        CotaMensal novaCota = mapper.toEntity(dto, profissional, especialidade, usuarioLogado);
+        CotaMensal novaCota = mapper.toEntity(dto, null, especialidade, usuarioLogado);
         return mapper.toResponseDTO(cotaMensalRepository.save(novaCota));
     }
 
@@ -78,108 +65,66 @@ public class CotaMensalService {
     }
 
     @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('COORDENADOR')")
     public CotaMensalResponseDTO atualizar(Long id, CotaMensalRequestDTO dto) {
         validarMes(dto.getMesReferencia());
 
-        CotaMensal cota = cotaMensalRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Cota mensal não encontrada com ID: " + id));
-
-        Profissional profissional = profissionalRepository.findById(dto.getProfissionalId())
-                .orElseThrow(() -> new EntityNotFoundException("Profissional não encontrado com ID: " + dto.getProfissionalId()));
-
-        Especialidade especialidade = especialidadeRepository.findById(dto.getEspecialidadeId())
-                .orElseThrow(() -> new EntityNotFoundException("Especialidade não encontrada com ID: " + dto.getEspecialidadeId()));
-
-        if (!profissional.getEspecialidade().getId().equals(especialidade.getId())) {
-            throw new IllegalArgumentException("O profissional informado não pertence à especialidade selecionada.");
+        CotaMensal cota = cotaMensalRepository.bloquear(id).orElseThrow(EntityNotFoundException::new);
+        if (!cota.getEspecialidade().getId().equals(dto.getEspecialidadeId())
+                || !cota.getMesReferencia().equals(dto.getMesReferencia())
+                || !cota.getAnoReferencia().equals(dto.getAnoReferencia())
+                || cota.getConsumo() > dto.getQtdCotaLimite()) {
+            throw new IllegalStateException("Competência imutável ou limite inferior ao consumo.");
         }
-
-        cota.setProfissional(profissional);
-        cota.setEspecialidade(especialidade);
-        cota.setMesReferencia(dto.getMesReferencia());
-        cota.setAnoReferencia(dto.getAnoReferencia());
         cota.setQtdCotaLimite(dto.getQtdCotaLimite());
+        verificarAlertas(cota);
 
         return mapper.toResponseDTO(cotaMensalRepository.save(cota));
     }
 
     @Transactional(readOnly = true)
     public boolean temCotaDisponivel(Long profissionalId, Long especialidadeId, LocalDate data) {
-        short mes = (short) data.getMonthValue();
-        short ano = (short) data.getYear();
-        validarMes(mes);
-
-        return cotaMensalRepository
-                .findByProfissionalIdAndEspecialidadeIdAndMesReferenciaAndAnoReferencia(profissionalId, especialidadeId, mes, ano)
-                .map(cota -> cota.getQtdCotaLimite() > 0)
-                .orElse(false);
+        return temCotaDisponivel(especialidadeId, data);
     }
 
-    @Transactional
-    public void decrementarCota(Long profissionalId, Long especialidadeId, LocalDate data) {
-        short mes = (short) data.getMonthValue();
-        short ano = (short) data.getYear();
-        validarMes(mes);
-
-        CotaMensal cota = cotaMensalRepository
-                .buscarComLockParaAtualizacao(profissionalId, especialidadeId, mes, ano)
-                .orElseThrow(() -> new EntityNotFoundException("Cota mensal não encontrada para o profissional, especialidade e período informados."));
-
-        if (cota.getQtdCotaLimite() <= 0) {
-            throw new IllegalStateException("Não há vagas disponíveis nesta cota mensal.");
-        }
-
-        cota.setQtdCotaLimite(cota.getQtdCotaLimite() - 1);
-        cotaMensalRepository.save(cota);
-    }
-
-    @Transactional
-    public void incrementarCota(Long profissionalId, Long especialidadeId, LocalDate data) {
-        short mes = (short) data.getMonthValue();
-        short ano = (short) data.getYear();
-
-        CotaMensal cota = cotaMensalRepository
-                .buscarComLockParaAtualizacao(profissionalId, especialidadeId, mes, ano)
-                .orElseThrow(() -> new EntityNotFoundException("Cota mensal não encontrada para estorno."));
-
-        cota.setQtdCotaLimite(cota.getQtdCotaLimite() + 1);
-        cotaMensalRepository.save(cota);
-    }
-
-    /**
-     * @deprecated Mantido apenas para compatibilidade com testes legados.
-     *             Utilize {@link #temCotaDisponivel(Long, Long, LocalDate)}.
-     */
-    @Deprecated
     @Transactional(readOnly = true)
     public boolean temCotaDisponivel(Long especialidadeId, LocalDate data) {
-        short mes = (short) data.getMonthValue();
-        short ano = (short) data.getYear();
-        validarMes(mes);
-
-        return cotaMensalRepository.consultarPorFiltros(null, especialidadeId, mes, ano)
-                .stream()
-                .anyMatch(cota -> cota.getQtdCotaLimite() > 0);
+        return cotaMensalRepository.findByEspecialidadeIdAndMesReferenciaAndAnoReferencia(
+                especialidadeId, (short)data.getMonthValue(), (short)data.getYear())
+                .map(c -> c.getConsumo() < c.getQtdCotaLimite()).orElse(false);
     }
 
-    /**
-     * @deprecated Mantido apenas para compatibilidade com testes legados.
-     *             Utilize {@link #decrementarCota(Long, Long, LocalDate)}.
-     */
-    @Deprecated
     @Transactional
-    public void decrementarCota(Long especialidadeId, LocalDate data) {
-        short mes = (short) data.getMonthValue();
-        short ano = (short) data.getYear();
-        validarMes(mes);
+    public void reservar(AgendamentoSessao sessao, Long especialidadeId, LocalDate data) {
+        CotaMensal cota = cotaMensalRepository.bloquearCompetencia(especialidadeId,
+                (short)data.getMonthValue(), (short)data.getYear())
+                .orElseThrow(() -> new IllegalStateException("Cota mensal não configurada."));
+        if (cota.getId().equals(sessao.getCotaReservadaId())) return;
+        if (cota.getConsumo() >= cota.getQtdCotaLimite()) throw new IllegalStateException("Cota esgotada.");
+        estornar(sessao);
+        cota.setConsumo(cota.getConsumo() + 1);
+        sessao.setCotaReservadaId(cota.getId());
+        verificarAlertas(cota);
+    }
 
-        CotaMensal cota = cotaMensalRepository.consultarPorFiltros(null, especialidadeId, mes, ano)
-                .stream()
-                .findFirst()
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Cota mensal não encontrada para esta especialidade e período."));
+    private void verificarAlertas(CotaMensal cota) {
+        if (cota.getQtdCotaLimite() == 0 || (long)cota.getConsumo()*100 < (long)cota.getQtdCotaLimite()*80) return;
+        var coordenadores = usuarioRepository.buscarIdsAtivosPorPerfis(List.of(PerfilUsuario.COORDENADOR));
+        notificacoes.distribuirPorOcorrencia(TipoNotificacao.COTA_OITENTA, cota.getId(), coordenadores,
+                "Consumo da cota mensal atingiu 80%.", null);
+        if (cota.getConsumo() == cota.getQtdCotaLimite()) {
+            notificacoes.distribuirPorOcorrencia(TipoNotificacao.COTA_ESGOTADA, cota.getId(), coordenadores,
+                    "Cota mensal esgotada.", null);
+        }
+    }
 
-        decrementarCota(cota.getProfissional().getId(), especialidadeId, data);
+    @Transactional
+    public void estornar(AgendamentoSessao sessao) {
+        if (sessao.getCotaReservadaId() == null) return;
+        CotaMensal cota = cotaMensalRepository.bloquear(sessao.getCotaReservadaId()).orElseThrow();
+        if (cota.getConsumo() <= 0) throw new IllegalStateException("Reserva inconsistente.");
+        cota.setConsumo(cota.getConsumo()-1);
+        sessao.setCotaReservadaId(null);
     }
 
     private void validarMes(short mes) {

@@ -1,0 +1,20 @@
+info:
+  name: Conferir prévia
+  type: http
+  seq: 33
+http:
+  method: POST
+  url: '{{baseUrl}}/api/solicitacoes/{{solicitacaoId}}/previa'
+  auth: none
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  body:
+    type: json
+    data: '{}'
+runtime:
+  scripts:
+  - type: tests
+    code: |-
+      test("HTTP 200", () => expect(res.getStatus()).to.equal(200));
+      test("Dez datas sem conflito",()=>{const d=res.getBody().datas;expect(d.length).to.equal(10);expect(d.every(x=>!x.conflito)).to.equal(true);});

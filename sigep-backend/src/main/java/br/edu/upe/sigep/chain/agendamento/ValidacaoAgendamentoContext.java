@@ -7,6 +7,10 @@ import br.edu.upe.sigep.entity.PlanoTratamento;
 public record ValidacaoAgendamentoContext(
         AgendamentoSessaoRequestDTO dto,
         PlanoTratamento plano,
-        EscalaAtendimento escala
+        EscalaAtendimento escala,
+        br.edu.upe.sigep.entity.AgendamentoSessao origem
 ) {
+    public ValidacaoAgendamentoContext(AgendamentoSessaoRequestDTO dto, PlanoTratamento plano, EscalaAtendimento escala) {
+        this(dto,plano,escala,null);
+    }
 }

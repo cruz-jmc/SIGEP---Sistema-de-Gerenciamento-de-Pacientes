@@ -1,0 +1,11 @@
+info:
+  name: Consultar frequencia
+  type: http
+  seq: 2
+http:
+  method: GET
+  url: '{{baseUrl}}/api/relatorios/frequencia?ano={{ano0}}&mes={{mes0}}'
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 200", () => expect(res.getStatus()).to.equal(200));

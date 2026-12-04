@@ -20,7 +20,7 @@ public record PacienteRequestDTO(
         LocalDate dataNascimento,
 
         @NotBlank
-        @Size(max = 15)
+        @Size(max = 24)
         String cartaoSus,
 
         @NotBlank

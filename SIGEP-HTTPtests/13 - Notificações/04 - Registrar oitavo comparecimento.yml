@@ -6,31 +6,30 @@ http:
   method: PATCH
   url: '{{baseUrl}}/api/agendamentos-sessoes/{{observerSessao8Id}}/presenca'
   headers:
-    - name: Accept
-      value: application/json
-    - name: X-XSRF-TOKEN
-      value: '{{csrfToken}}'
-    - name: Content-Type
-      value: application/json
+  - name: Accept
+    value: application/json
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+  - name: Content-Type
+    value: application/json
   body:
     type: json
-    data: |-
-      {"status": "COMPARECEU"}
+    data: '{"status": "COMPARECEU"}'
   auth: inherit
 runtime:
   scripts:
-    - type: tests
-      code: |-
-        test("HTTP 200 e contrato da demonstração", function () {
-          expect(res.getStatus()).to.equal(200);
-          const dados = res.getBody();
-          expect(dados.id).to.equal(Number(bru.getVar("observerSessao8Id")));
-          expect(dados.planoTratamentoId).to.equal(Number(bru.getVar("observerPlanoId")));
-          expect(dados.status).to.equal("AGENDADA");
-          expect(dados.statusPresenca).to.equal("COMPARECEU");
-          expect(dados.presencaRegistradaPorId).to.equal(Number(bru.getVar("observerCoordenadorId")));
-          expect(dados.presencaRegistradaEm).to.be.a("string").and.not.be.empty;
-        });
+  - type: tests
+    code: |-
+      test("HTTP 200 e contrato da demonstração", function () {
+        expect(res.getStatus()).to.equal(200);
+        const dados = res.getBody();
+        expect(dados.id).to.equal(Number(bru.getVar("observerSessao8Id")));
+        expect(dados.planoTratamentoId).to.equal(Number(bru.getVar("observerPlanoId")));
+        expect(dados.status).to.equal("AGENDADA");
+        expect(dados.statusPresenca).to.equal("COMPARECEU");
+        expect(dados.presencaRegistradaPorId).to.equal(Number(bru.getVar("observerCoordenadorId")));
+        expect(dados.presencaRegistradaEm).to.be.a("string").and.not.be.empty;
+      });
 settings:
   encodeUrl: true
   timeout: 0

@@ -35,4 +35,6 @@ public class SolicitacaoAgendamentoResponseDTO {
 
     private Long cadastradoPorId;
     private Long analisadoPorId;
+    private String turno;
+    private java.time.LocalDate encaminhadoEm;
 }

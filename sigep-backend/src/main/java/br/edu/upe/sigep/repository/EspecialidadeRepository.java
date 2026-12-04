@@ -13,4 +13,11 @@ public interface EspecialidadeRepository extends JpaRepository<Especialidade, Lo
     boolean existsByNome(String nome);
     boolean existsByNomeAndIdNot(String nome, Long id);
     List<Especialidade> findByAtivoTrue();
+    @org.springframework.data.jpa.repository.Query(value = """
+            select exists(select from profissional where especialidade_id=:id and ativo)
+                or exists(select from escala_atendimento where especialidade_id=:id and ativo)
+                or exists(select from plano_tratamento where especialidade_id=:id and status_plano='ATIVO')
+                or exists(select from solicitacao_agendamento where especialidade_id=:id and status_solicitacao='PENDENTE')
+            """, nativeQuery=true)
+    boolean temVinculoAtivo(Long id);
 }

@@ -1,0 +1,27 @@
+info:
+  name: Decrementar cota
+  type: http
+  seq: 1
+http:
+  method: PATCH
+  url: '{{baseUrl}}/api/cotas-mensais/decrementar?especialidadeId={{especialidadeId}}&data={{inicial}}'
+  params:
+  - name: especialidadeId
+    value: '{{especialidadeId}}'
+    type: query
+  - name: data
+    value: '{{inicial}}'
+    type: query
+  auth: inherit
+  headers:
+  - name: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+runtime:
+  scripts:
+  - type: tests
+    code: test("HTTP 403", () => expect(res.getStatus()).to.equal(403));

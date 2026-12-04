@@ -64,4 +64,9 @@ public class EspecialidadeController {
             @PathVariable Long id, @RequestParam boolean ativo) {
         return ResponseEntity.ok(EspecialidadeMapper.toResponse(service.alterarAtivo(id, ativo)));
     }
+    @PutMapping("/{id}/limite-complementares")
+    public ResponseEntity<Void> configurarLimite(@PathVariable Long id, @RequestParam int limite) {
+        service.configurarLimite(id, limite);
+        return ResponseEntity.noContent().build();
+    }
 }
